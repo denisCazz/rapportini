@@ -152,22 +152,35 @@ export default function SidebarLayout({
       <div className="border-b border-white/30 px-4 py-4 dark:border-white/10">
         <div className="flex items-center justify-between gap-3">
           <Link href="/" className="flex min-w-0 flex-1 items-center gap-3" onClick={() => setMobileOpen(false)}>
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/50 bg-white/70 shadow-sm dark:border-white/10 dark:bg-white/10">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={settings.logo || '/logo.png'}
-                alt={settings.nomeAzienda || 'EVA CALÒR'}
-                className="h-8 w-auto max-w-[36px] object-contain"
-              />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate font-heading text-sm font-bold leading-tight text-foreground">
-                {settings.nomeAzienda || 'EVA CALÒR'}
+            {settings.logo ? (
+              // Logo aziendale (di solito orizzontale): mostrato per intero
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex h-12 items-center rounded-xl border border-white/50 bg-white px-3 shadow-sm dark:border-white/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={settings.logo}
+                    alt={settings.nomeAzienda || 'Logo aziendale'}
+                    className="h-9 w-full object-contain object-left"
+                  />
+                </span>
+                <span className="px-1 text-[11px] font-medium text-muted-foreground">Gestione rapportini</span>
               </span>
-              <span className="block truncate text-[11px] font-medium text-muted-foreground">
-                Gestione rapportini
-              </span>
-            </span>
+            ) : (
+              <>
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/50 bg-white shadow-sm dark:border-white/10">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/icons/brand-mark.png" alt="" className="h-9 w-9 object-contain" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-heading text-sm font-bold leading-tight text-foreground">
+                    {settings.nomeAzienda || 'EVA CALÒR'}
+                  </span>
+                  <span className="block truncate text-[11px] font-medium text-muted-foreground">
+                    Gestione rapportini
+                  </span>
+                </span>
+              </>
+            )}
           </Link>
           {showCloseButton && (
             <SheetClose

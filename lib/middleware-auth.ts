@@ -30,6 +30,8 @@ const PUBLIC_PATHS = [
   '/_next',
   '/favicon.ico',
   '/logo.png',
+  '/og-image.png',
+  '/robots.txt',
   '/manifest.json',
   '/sw.js',
   '/icons',

@@ -4,7 +4,8 @@ export function parseTimeForDb(ora: string): Date {
   const h = parseInt(parts[0] || '0', 10);
   const m = parseInt(parts[1] || '0', 10);
   const s = parseInt(parts[2] || '0', 10);
-  return new Date(1970, 0, 1, h, m, s);
+  // UTC: la lettura (formatOra) usa UTC, così l'ora non dipende dal fuso del server
+  return new Date(Date.UTC(1970, 0, 1, h, m, s));
 }
 
 /** Data intervento da stringa YYYY-MM-DD (mezzogiorno UTC, per salvataggio) */

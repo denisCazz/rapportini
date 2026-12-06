@@ -102,6 +102,7 @@ export default function Home() {
     ],
     [kpi.pellet, kpi.legno]
   );
+  const pieSlices = useMemo(() => pieData.filter((d) => d.value > 0), [pieData]);
 
   const pelletShare = kpi.total > 0 ? Math.round((kpi.pellet / kpi.total) * 100) : 0;
   const legnoShare = kpi.total > 0 ? Math.round((kpi.legno / kpi.total) * 100) : 0;
@@ -226,16 +227,16 @@ export default function Home() {
                         <PieChart>
                           <ChartGradients />
                           <Pie
-                            data={pieData}
+                            data={pieSlices}
                             dataKey="value"
                             nameKey="name"
                             innerRadius={64}
                             outerRadius={92}
-                            paddingAngle={3}
+                            paddingAngle={pieSlices.length > 1 ? 3 : 0}
                             cornerRadius={8}
                             stroke="none"
                           >
-                            {pieData.map((entry, index) => (
+                            {pieSlices.map((entry, index) => (
                               <Cell key={`cell-${index}`} fill={entry.fill} />
                             ))}
                           </Pie>

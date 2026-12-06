@@ -152,7 +152,7 @@ export default function StatisticsCharts({ data, trendMensile = [] }: Statistics
                 cy="50%"
                 innerRadius={62}
                 outerRadius={100}
-                paddingAngle={3}
+                paddingAngle={pieData.filter((d) => d.value > 0).length > 1 ? 3 : 0}
                 cornerRadius={8}
                 stroke="none"
                 dataKey="value"

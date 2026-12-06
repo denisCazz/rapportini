@@ -76,7 +76,7 @@ type RapportinoDbRow = {
 
 function formatOra(ora: Date | string): string {
   if (typeof ora === 'string') return ora;
-  return ora.toISOString().slice(11, 19);
+  return ora.toISOString().slice(11, 16);
 }
 
 function formatData(d: Date | null | undefined): string | undefined {

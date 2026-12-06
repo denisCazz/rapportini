@@ -3,6 +3,7 @@
 import { Rapportino, RapportinoImmagine, AziendaSettings } from '@/types';
 import { format } from 'date-fns';
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '@/lib/api';
 import { downloadPDF } from '@/lib/pdfGenerator';
 import CondizioniGaranziaSection from '@/components/rapportino/CondizioniGaranziaSection';
@@ -69,12 +70,13 @@ export default function RapportinoDetail({ rapportino, settings, onClose, onEdit
   const indirizzoCliente = [cliente.via, cliente.numeroCivico].filter(Boolean).join(' ') || cliente.indirizzo;
   const localitaCliente = [cliente.citta, cliente.provincia, cliente.cap].filter(Boolean).join(' ');
 
-  return (
+  // Portal su <body>: fuori dallo stacking context del layout, così copre anche la sidebar
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex animate-fadeIn items-start justify-center overflow-y-auto bg-black/50 p-2 sm:p-4"
+      className="fixed inset-0 z-50 flex animate-fadeIn items-start justify-center overflow-y-auto bg-black/60 p-2 backdrop-blur-sm sm:p-4 print:static print:block print:bg-white print:p-0 print:backdrop-blur-none"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div className="saas-card my-4 w-full max-w-4xl sm:my-8 print:my-0 print:max-w-full print:rounded-none print:bg-white print:shadow-none">
+      <div className="my-4 w-full max-w-4xl rounded-2xl border border-border bg-card shadow-2xl sm:my-8 print:my-0 print:max-w-full print:rounded-none print:border-0 print:bg-white print:shadow-none">
         <div className="p-5 sm:p-8 print:p-8">
           <div className="mb-6 flex flex-col items-start justify-between gap-4 border-b border-border pb-4 dark:border-border sm:mb-8 sm:flex-row sm:items-center sm:pb-6 print:border-border">
             <div className="flex flex-1 items-center gap-3 sm:gap-4">
@@ -101,7 +103,7 @@ export default function RapportinoDetail({ rapportino, settings, onClose, onEdit
                 </button>
               )}
               <button onClick={() => downloadPDF(rapportino, settings)} className="flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:flex-none">
-                Stampa
+                Scarica PDF
               </button>
               <button onClick={onClose} className="flex flex-1 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted sm:flex-none">
                 Chiudi
@@ -114,7 +116,7 @@ export default function RapportinoDetail({ rapportino, settings, onClose, onEdit
             <div className="grid grid-cols-1 gap-4 rounded-2xl border border-border bg-muted/40 p-4 sm:grid-cols-2 sm:gap-6 sm:p-6">
               <DetailField label="Tipologia" value={formatTipologiaIntervento(intervento.tipologiaIntervento || intervento.tipoIntervento)} />
               <DetailField label="Data richiesta" value={intervento.dataRichiesta ? format(new Date(intervento.dataRichiesta), 'dd/MM/yyyy') : undefined} />
-              <DetailField label="Data intervento" value={`${format(new Date(intervento.data), 'dd/MM/yyyy')} - ${intervento.ora}`} />
+              <DetailField label="Data intervento" value={`${format(new Date(intervento.data), 'dd/MM/yyyy')} - ${intervento.ora.slice(0, 5)}`} />
             </div>
           </section>
 
@@ -255,5 +257,7 @@ export default function RapportinoDetail({ rapportino, settings, onClose, onEdit
         </div>
       </div>
     </div>
+  ,
+    document.body
   );
 }

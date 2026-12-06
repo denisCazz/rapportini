@@ -30,45 +30,47 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
+const APP_TITLE = 'EVA CALÒR · Rapportini';
+const APP_DESCRIPTION =
+  'Gestione dei rapportini di intervento su stufe a pellet e legna: firme digitali, PDF e storico clienti.';
+
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'),
-  title: 'Bitora - Software di Gestione Specializzato',
-  description:
-    'Piattaforma verticale per la gestione operativa specializzata e dei rapportini di intervento',
+  title: {
+    default: APP_TITLE,
+    template: '%s · EVA CALÒR',
+  },
+  description: APP_DESCRIPTION,
+  applicationName: APP_TITLE,
   manifest: '/manifest.json',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Bitora - Software di Gestione Specializzato',
+    title: 'EVA CALÒR',
   },
   icons: {
-    icon: '/favicon.ico',
-    shortcut: '/favicon.ico',
-    apple: '/logo.png',
+    icon: [
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/icon-192.png', type: 'image/png', sizes: '192x192' },
+    ],
+    apple: '/icons/apple-touch-icon.png',
   },
   openGraph: {
-    title: 'Bitora - Software di Gestione Specializzato',
-    description:
-      'Piattaforma verticale per la gestione operativa specializzata e dei rapportini di intervento',
-    images: [
-      {
-        url: '/logo.png',
-        width: 1200,
-        height: 630,
-        alt: 'EVA CALÒR Logo',
-      },
-    ],
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: [{ url: '/og-image.png', width: 1200, height: 630, alt: 'EVA CALÒR — Gestione rapportini' }],
     type: 'website',
     locale: 'it_IT',
-    siteName: 'Bitora - Software di Gestione Specializzato',
+    siteName: 'EVA CALÒR',
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Bitora - Software di Gestione Specializzato',
-    description:
-      'Piattaforma verticale per la gestione operativa specializzata e dei rapportini di intervento',
-    images: ['/logo.png'],
+    title: APP_TITLE,
+    description: APP_DESCRIPTION,
+    images: ['/og-image.png'],
   },
+  // App interna: non deve finire nei motori di ricerca
+  robots: { index: false, follow: false },
 };
 
 export default function RootLayout({
@@ -79,7 +81,6 @@ export default function RootLayout({
   return (
     <html lang="it" className={cn('font-sans', inter.variable, jakarta.variable)}>
       <head>
-        <link rel="apple-touch-icon" href="/logo.png" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
       </head>
@@ -90,26 +91,23 @@ export default function RootLayout({
           <Toaster richColors position="top-center" closeButton />
           <CookieConsent />
         </PWAProvider>
-        <Script
-          id="register-sw"
-          strategy="afterInteractive"
-          dangerouslySetInnerHTML={{
-            __html: `
-              if ('serviceWorker' in navigator) {
-                window.addEventListener('load', function() {
-                  navigator.serviceWorker.register('/sw.js').then(
-                    function(registration) {
-                      console.log('ServiceWorker registration successful');
-                    },
-                    function(err) {
-                      console.log('ServiceWorker registration failed: ', err);
-                    }
-                  );
-                });
-              }
-            `,
-          }}
-        />
+        {process.env.NODE_ENV === 'production' && (
+          <Script
+            id="register-sw"
+            strategy="afterInteractive"
+            dangerouslySetInnerHTML={{
+              __html: `
+                if ('serviceWorker' in navigator) {
+                  window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('/sw.js').catch(function(err) {
+                      console.warn('ServiceWorker non registrato:', err);
+                    });
+                  });
+                }
+              `,
+            }}
+          />
+        )}
       </body>
     </html>
   );

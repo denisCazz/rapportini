@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Rapportino, RapportinoImmagine, AziendaSettings } from '@/types';
 import { format } from 'date-fns';
+import { it } from 'date-fns/locale';
 import RapportinoDetail from './RapportinoDetail';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -228,7 +229,7 @@ export default function RapportiniList({
                             {rapportino.intervento.tipoStufa === 'pellet' ? 'Pellet' : 'Legno'}
                           </span>
                           <span className="text-xs text-muted-foreground">
-                            {format(new Date(rapportino.intervento.data), 'dd MMM yyyy')} · {rapportino.intervento.ora}
+                            {format(new Date(rapportino.intervento.data), 'd MMM yyyy', { locale: it })} · {rapportino.intervento.ora.slice(0, 5)}
                           </span>
                         </div>
                         <div>

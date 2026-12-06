@@ -1,6 +1,7 @@
 // Service Worker per Bitora PWA
-const STATIC_CACHE = 'bitora-static-v2';
-const DYNAMIC_CACHE = 'bitora-dynamic-v2';
+// Cambiare versione svuota le cache dei client al prossimo avvio
+const STATIC_CACHE = 'bitora-static-v3';
+const DYNAMIC_CACHE = 'bitora-dynamic-v3';
 
 const STATIC_ASSETS = [
   '/',
@@ -8,6 +9,8 @@ const STATIC_ASSETS = [
   '/manifest.json',
   '/favicon.ico',
   '/logo.png',
+  '/icons/icon-192.png',
+  '/icons/brand-mark.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -39,10 +42,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Cache-first solo per risorse immutabili (nomi con hash) e immagini/font.
+  // JS/CSS senza hash passano dalla rete, altrimenti dopo un deploy resterebbe la versione vecchia.
   if (
+    url.pathname.startsWith('/_next/static/') ||
     request.destination === 'image' ||
-    request.destination === 'style' ||
-    request.destination === 'script' ||
     request.destination === 'font'
   ) {
     event.respondWith(cacheFirst(request));
