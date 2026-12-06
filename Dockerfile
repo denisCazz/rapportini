@@ -9,7 +9,9 @@ ENV DATABASE_URL=$DATABASE_URL
 COPY package.json package-lock.json* ./
 # Lo schema serve già qui: `npm ci` lancia il postinstall `prisma generate`
 COPY prisma ./prisma
-RUN npm ci
+# --include=dev: servono typescript, tailwind e prisma per la build anche se
+# l'ambiente passa NODE_ENV=production come build arg (es. Coolify)
+RUN npm ci --include=dev
 COPY . .
 RUN npm run build
 

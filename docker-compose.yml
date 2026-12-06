@@ -52,11 +52,13 @@
     networks:
       - web
 
+  # Backup del DB locale: attivo solo con il profilo local-db, come il servizio postgres
   pg_backup:
     build:
       context: .
       dockerfile: Dockerfile.pg-backup
     restart: unless-stopped
+    profiles: ["local-db"]
     depends_on:
       - postgres
     environment:
