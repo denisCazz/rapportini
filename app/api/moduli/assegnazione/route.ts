@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -79,7 +80,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('Error fetching assegnazione:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero assegnazioni';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero assegnazioni');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -122,7 +123,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ data: mapInterventoPianificato(updated) });
   } catch (error: unknown) {
     console.error('Error assigning lavoro:', error);
-    const message = error instanceof Error ? error.message : 'Errore nell\'assegnazione';
+    const message = getSafeErrorMessage(error, 'Errore nell\'assegnazione');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest } from '@/lib/api-auth';
 import { isOrgAdminRole } from '@/lib/roles';
@@ -83,7 +84,7 @@ export async function PUT(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('Error updating settings:', error);
-    const errMsg = error instanceof Error ? error.message : "Errore nell'aggiornamento delle impostazioni";
+    const errMsg = getSafeErrorMessage(error, "Errore nell'aggiornamento delle impostazioni");
     return NextResponse.json(
       {
         error: errMsg.includes('organizzazioni') || errMsg.includes('DATABASE')

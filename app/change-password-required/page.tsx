@@ -4,10 +4,14 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth, type User } from '@/lib/auth';
+import { useHydrated } from '@/lib/use-hydrated';
 
 export default function ChangePasswordRequiredPage() {
   const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
+  const hydrated = useHydrated();
+  // Sessione letta da localStorage solo dopo l'hydration
+  const storedUser: User | null = hydrated ? auth.getUser() : null;
+  const user = storedUser?.id && storedUser.must_change_password ? storedUser : null;
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -15,17 +19,11 @@ export default function ChangePasswordRequiredPage() {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    if (!hydrated) return;
     const u = auth.getUser();
-    if (!u?.id) {
-      router.replace('/login');
-      return;
-    }
-    if (!u.must_change_password) {
-      router.replace('/');
-      return;
-    }
-    setUser(u);
-  }, [router]);
+    if (!u?.id) router.replace('/login');
+    else if (!u.must_change_password) router.replace('/');
+  }, [hydrated, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

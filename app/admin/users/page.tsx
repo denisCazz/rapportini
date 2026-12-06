@@ -1,16 +1,16 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { auth } from '@/lib/auth';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useStoredSettings } from '@/lib/use-stored-settings';
 import SidebarLayout from '@/components/SidebarLayout';
 import SignaturePad from '@/components/SignaturePad';
-import { api, parseResponseBody, fetchWithAuth } from '@/lib/api';
-import { AziendaSettings } from '@/types';
+import { parseResponseBody, fetchWithAuth } from '@/lib/api';
 import { OPERATOR_QUALIFICHE } from '@/lib/operator-qualifiche';
 
 interface User {
@@ -30,13 +30,22 @@ interface User {
   organizzazione?: string | null;
 }
 
+async function fetchUsers(): Promise<User[]> {
+  const response = await fetchWithAuth('/api/users');
+  const data = await parseResponseBody<{ data?: User[]; error?: string }>(response);
+  if (!response.ok) {
+    throw new Error(data?.error || 'Errore nel caricamento degli utenti');
+  }
+  return data?.data || [];
+}
+
 export default function UsersPage() {
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [settings, setSettings] = useState<AziendaSettings>({});
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const isAuthenticated = useAuthGuard('admin');
+  const settings = useStoredSettings();
   const [showModal, setShowModal] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
   const [formData, setFormData] = useState({
@@ -54,7 +63,6 @@ export default function UsersPage() {
   const [passwordUserId, setPasswordUserId] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [saving, setSaving] = useState(false);
-  const hasLoadedRef = useRef(false);
   const isCatAdminUser = auth.isCatAdmin();
   const isPlatformAdminUser = auth.isPlatformAdmin();
   const currentOrgId = auth.getUser()?.org_id;
@@ -63,41 +71,23 @@ export default function UsersPage() {
     Boolean(user.organizzazione) ||
     Boolean(user.org_id && currentOrgId && user.org_id !== currentOrgId);
 
-  useEffect(() => {
-    if (hasLoadedRef.current) return;
-    
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    
-    if (!auth.isAdmin()) {
-      router.push('/');
-      return;
-    }
-    
-    hasLoadedRef.current = true;
-    setIsAuthenticated(true);
-    setSettings(storage.getSettings());
-    loadUsers();
-  }, [router]);
+  const loadUsers = useCallback(
+    () =>
+      fetchUsers()
+        .then((list) => {
+          setUsers(list);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
 
-  const loadUsers = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await fetchWithAuth('/api/users');
-      const data = await parseResponseBody<{ data?: User[]; error?: string }>(response);
-      if (!response.ok) {
-        throw new Error(data?.error || 'Errore nel caricamento degli utenti');
-      }
-      setUsers(data?.data || []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
-  };
+  useEffect(() => {
+    if (isAuthenticated) void loadUsers();
+  }, [isAuthenticated, loadUsers]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

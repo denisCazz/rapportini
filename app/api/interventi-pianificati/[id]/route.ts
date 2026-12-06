@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { requireAuthenticatedTenant } from '@/lib/tenant-context';
@@ -77,7 +78,7 @@ export async function GET(
     });
   } catch (error: unknown) {
     console.error('Error fetching intervento prefill:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -114,7 +115,7 @@ export async function PATCH(
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error('Error updating intervento:', error);
-    const message = error instanceof Error ? error.message : 'Errore nell\'aggiornamento';
+    const message = getSafeErrorMessage(error, 'Errore nell\'aggiornamento');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

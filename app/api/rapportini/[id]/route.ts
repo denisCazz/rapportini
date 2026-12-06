@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest, getUserIdFromRequest } from '@/lib/api-auth';
 import { isOrgAdminRole } from '@/lib/roles';
-import { Rapportino } from '@/types';
+import { rapportinoSchema, validateRequest } from '@/lib/validation';
 import {
   mapClienteToDbData,
   mapDbRowToRapportino,
@@ -54,8 +54,7 @@ export async function GET(
     return response;
   } catch (error: unknown) {
     console.error('Error fetching rapportino:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero del rapportino';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: 'Errore nel recupero del rapportino' }, { status: 500 });
   }
 }
 
@@ -90,54 +89,54 @@ export async function PATCH(
     }
 
     const body = await request.json();
-    const rapportino = body.rapportino as Rapportino;
-
-    if (!rapportino?.cliente || !rapportino?.intervento) {
-      return NextResponse.json({ error: 'Dati rapportino non validi' }, { status: 400 });
+    const validation = validateRequest(rapportinoSchema, body?.rapportino ?? body);
+    if (!validation.success) {
+      return NextResponse.json({ error: validation.errors.join(', ') }, { status: 400 });
     }
+    const rapportino = validation.data;
 
     const nomeNormalizzato = rapportino.cliente.nome.trim();
     const cognomeNormalizzato = rapportino.cliente.cognome.trim();
     const telefonoNormalizzato = rapportino.cliente.telefono.trim().replace(/\s/g, '');
-
-    let clienteId: string;
-    const clienteEsistente = await prisma.clienti.findFirst({
-      where: {
-        org_id: orgId,
-        nome: nomeNormalizzato,
-        cognome: cognomeNormalizzato,
-        telefono: telefonoNormalizzato,
-      },
-      select: { id: true },
-    });
-
-    if (clienteEsistente) {
-      clienteId = clienteEsistente.id;
-    } else {
-      const newCliente = await prisma.clienti.create({
-        data: mapClienteToDbData(rapportino.cliente, orgId),
-        select: { id: true },
-      });
-      clienteId = newCliente.id;
-    }
-
     const interventoData = mapInterventoToDbData(rapportino.intervento);
 
-    await prisma.rapportini.updateMany({
-      where: { id, org_id: orgId },
-      data: {
-        cliente_id: clienteId,
-        ...interventoData,
-      },
+    const updated = await prisma.$transaction(async (tx) => {
+      const clienteEsistente = await tx.clienti.findFirst({
+        where: {
+          org_id: orgId,
+          nome: nomeNormalizzato,
+          cognome: cognomeNormalizzato,
+          telefono: telefonoNormalizzato,
+        },
+        select: { id: true },
+      });
+
+      const clienteId =
+        clienteEsistente?.id ??
+        (
+          await tx.clienti.create({
+            data: mapClienteToDbData(rapportino.cliente, orgId),
+            select: { id: true },
+          })
+        ).id;
+
+      return tx.rapportini.updateMany({
+        where: { id, org_id: orgId },
+        data: {
+          cliente_id: clienteId,
+          ...interventoData,
+        },
+      });
     });
+
+    if (updated.count === 0) {
+      return NextResponse.json({ error: 'Rapportino non trovato' }, { status: 404 });
+    }
 
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error('Error updating rapportino:', error);
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Errore nella modifica del rapportino' },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: 'Errore nella modifica del rapportino' }, { status: 500 });
   }
 }
 
@@ -179,7 +178,6 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error('Error deleting rapportino:', error);
-    const message = error instanceof Error ? error.message : "Errore nell'eliminazione del rapportino";
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: "Errore nell'eliminazione del rapportino" }, { status: 500 });
   }
 }

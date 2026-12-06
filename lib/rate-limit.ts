@@ -1,5 +1,5 @@
-// Rate limiting semplice in-memory
-// In produzione, usare Redis per supportare più istanze
+// Rate limiting in-memory (per processo).
+// Va bene con una sola istanza dell'app; con più repliche serve uno store condiviso (es. Redis).
 
 interface RateLimitEntry {
   count: number;
@@ -9,7 +9,7 @@ interface RateLimitEntry {
 const rateLimitStore = new Map<string, RateLimitEntry>();
 
 // Pulisci le entry scadute ogni 5 minuti
-setInterval(() => {
+const cleanupTimer = setInterval(() => {
   const now = Date.now();
   for (const [key, entry] of rateLimitStore.entries()) {
     if (entry.resetTime < now) {
@@ -17,6 +17,8 @@ setInterval(() => {
     }
   }
 }, 5 * 60 * 1000);
+// Non tenere vivo il processo solo per la pulizia (test, script)
+cleanupTimer.unref?.();
 
 export interface RateLimitConfig {
   maxRequests: number;
@@ -26,6 +28,8 @@ export interface RateLimitConfig {
 export const RATE_LIMIT_CONFIGS = {
   // Login: limita brute force (15 min window)
   login: { maxRequests: 10, windowMs: 15 * 60 * 1000 },
+  // Login per account: blocca brute force distribuito su più IP
+  loginAccount: { maxRequests: 20, windowMs: 15 * 60 * 1000 },
   // Forgot password: evita spam email
   forgotPassword: { maxRequests: 5, windowMs: 60 * 60 * 1000 },
   // Registrazione pubblica
@@ -89,20 +93,34 @@ export function checkRateLimit(
   };
 }
 
-// Helper per ottenere l'IP dalla request
+function getTrustedProxyCount(): number {
+  const raw = Number.parseInt(process.env.TRUSTED_PROXY_COUNT ?? '', 10);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 1;
+}
+
+/**
+ * IP del client per rate limit e audit log.
+ *
+ * X-Forwarded-For è una lista a cui ogni proxy aggiunge in coda l'IP da cui ha
+ * ricevuto la richiesta. I valori a sinistra li decide il client, quindi NON
+ * vanno usati: si conta da destra tanti hop quanti sono i proxy fidati
+ * (TRUSTED_PROXY_COUNT, default 1 = Caddy).
+ */
 export function getClientIP(request: Request): string {
-  // Prova vari header comuni per proxy/load balancer
   const forwardedFor = request.headers.get('x-forwarded-for');
   if (forwardedFor) {
-    return forwardedFor.split(',')[0].trim();
+    const hops = forwardedFor.split(',').map((ip) => ip.trim()).filter(Boolean);
+    const trusted = getTrustedProxyCount();
+    if (hops.length > 0 && trusted > 0) {
+      return hops[Math.max(0, hops.length - trusted)];
+    }
   }
-  
-  const realIP = request.headers.get('x-real-ip');
+
+  const realIP = request.headers.get('x-real-ip')?.trim();
   if (realIP) {
     return realIP;
   }
-  
-  // Fallback
+
   return 'unknown';
 }
 

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -98,7 +99,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
     });
   } catch (error: unknown) {
     console.error('Error fetching planner cliente:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero del cliente';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero del cliente');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -186,7 +187,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     });
   } catch (error: unknown) {
     console.error('Error updating planner cliente:', error);
-    const message = error instanceof Error ? error.message : 'Errore nell\'aggiornamento del cliente';
+    const message = getSafeErrorMessage(error, 'Errore nell\'aggiornamento del cliente');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

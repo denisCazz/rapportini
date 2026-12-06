@@ -4,8 +4,8 @@
 
 ```bash
 # .env
-POSTGRES_HOST=212.227.193.249
-POSTGRES_PORT=60001
+POSTGRES_HOST=db.example.com
+POSTGRES_PORT=5432
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=***
 POSTGRES_DB=rapportini_eva
@@ -22,7 +22,7 @@ pg_dump "postgresql://user:pass@host:port/dbname" --no-owner --no-acl -Fc -f bac
 ## Import su nuovo server
 
 ```bash
-pg_restore -d "postgresql://postgres:PASS@212.227.193.249:60001/rapportini_eva" \
+pg_restore -d "postgresql://postgres:PASS@db.example.com:5432/rapportini_eva" \
   --no-owner --no-acl --clean --if-exists backup.dump
 ```
 

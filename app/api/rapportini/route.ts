@@ -226,7 +226,7 @@ export async function POST(request: NextRequest) {
 
     let clienteId: string | null = null;
 
-    let clienteData = await prisma.clienti.findFirst({
+    const clienteData = await prisma.clienti.findFirst({
       where: {
         org_id: effectiveOrgId,
         nome: nomeNormalizzato,

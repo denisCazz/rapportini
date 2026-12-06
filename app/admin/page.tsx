@@ -1,6 +1,6 @@
 ﻿'use client';
 
-import { useState, useEffect, useRef, Suspense, lazy } from 'react';
+import { useState, useEffect, useCallback, Suspense, lazy } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { format } from 'date-fns';
@@ -8,12 +8,13 @@ import { it } from 'date-fns/locale';
 import { toast } from 'sonner';
 import { auth } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useSettings } from '@/lib/useSettings';
 import SidebarLayout from '@/components/SidebarLayout';
 import { Skeleton } from '@/components/ui/skeleton';
 import ErrorBanner from '@/components/ui/ErrorBanner';
 import RapportinoDetail from '@/components/RapportinoDetail';
-import { AziendaSettings, Rapportino } from '@/types';
+import { Rapportino } from '@/types';
 import { exportStatistiche } from '@/lib/exportData';
 
 // Lazy load dei grafici per migliorare il caricamento iniziale
@@ -56,56 +57,39 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [expandedClient, setExpandedClient] = useState<string | null>(null);
-  const [settings, setSettings] = useState<AziendaSettings>({});
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const isAuthenticated = useAuthGuard('admin');
+  const { settings } = useSettings(isAuthenticated);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedRapportino, setSelectedRapportino] = useState<Rapportino | null>(null);
   const [loadingRapportino, setLoadingRapportino] = useState(false);
   const [showCharts, setShowCharts] = useState(true);
-  const hasLoadedRef = useRef(false); // Previene doppie chiamate in React Strict Mode
+  const loadStatistics = useCallback(
+    () =>
+      api
+        .getStatistics()
+        .then((data) => {
+          setStatistiche(data.clienti);
+          setTrendMensile(data.trendMensile);
+          setClientRapportini({});
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          console.error('Error loading statistics:', err);
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento delle statistiche');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reloadStatistics = () => {
+    setLoading(true);
+    setError(null);
+    void loadStatistics();
+  };
 
   useEffect(() => {
-    // Previene doppie chiamate in React Strict Mode
-    if (hasLoadedRef.current) return;
-    
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    
-    // Verifica che l'utente sia admin
-    if (!auth.isAdmin()) {
-      router.push('/');
-      return;
-    }
-    
-    hasLoadedRef.current = true;
-    setIsAuthenticated(true);
-    const loadedSettings = storage.getSettings();
-    setSettings(loadedSettings);
-    api.getSettings().then((apiSettings) => {
-      setSettings((prev) => ({ ...prev, ...apiSettings }));
-    }).catch(() => {});
-
-    loadStatistics();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Rimuoviamo router dalle dipendenze - non è necessario
-
-  const loadStatistics = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await api.getStatistics();
-      setStatistiche(data.clienti);
-      setTrendMensile(data.trendMensile);
-      setClientRapportini({});
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento delle statistiche');
-      console.error('Error loading statistics:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (isAuthenticated) void loadStatistics();
+  }, [isAuthenticated, loadStatistics]);
 
   const handleLogout = () => {
     auth.logout();
@@ -329,7 +313,7 @@ export default function AdminPage() {
           </div>
         </div>
 
-        {error && <ErrorBanner message={error} onRetry={loadStatistics} />}
+        {error && <ErrorBanner message={error} onRetry={reloadStatistics} />}
 
         {loading ? (
           <div className="saas-card space-y-4 p-6">

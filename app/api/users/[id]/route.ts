@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
+import { invalidateSessionUser } from '@/lib/session-user';
 import { prisma } from '@/lib/db';
 import { updateUserSchema, validateRequest } from '@/lib/validation';
 import { getOrgIdFromRequest } from '@/lib/api-auth';
@@ -59,7 +61,7 @@ export async function GET(
     return NextResponse.json({ data: utente });
   } catch (error: unknown) {
     console.error('Error fetching user:', error);
-    const message = error instanceof Error ? error.message : "Errore nel recupero dell'utente";
+    const message = getSafeErrorMessage(error, "Errore nel recupero dell'utente");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -166,11 +168,12 @@ export async function PATCH(
         attivo: true,
       },
     });
+    invalidateSessionUser(id);
 
     return NextResponse.json({ data: updatedUser, success: true });
   } catch (error: unknown) {
     console.error('Error updating user:', error);
-    const message = error instanceof Error ? error.message : "Errore nell'aggiornamento dell'utente";
+    const message = getSafeErrorMessage(error, "Errore nell'aggiornamento dell'utente");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -221,6 +224,7 @@ export async function DELETE(
     await prisma.utenti.deleteMany({
       where: { id, org_id: targetOrgId },
     });
+    invalidateSessionUser(id);
 
     void writeAuditLog({
       org_id: targetOrgId,
@@ -233,7 +237,7 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error('Error deleting user:', error);
-    const message = error instanceof Error ? error.message : "Errore nell'eliminazione dell'utente";
+    const message = getSafeErrorMessage(error, "Errore nell'eliminazione dell'utente");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

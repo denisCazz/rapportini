@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { requireModuleAccess } from '@/lib/module-api-auth';
 import { MODULE_CODES } from '@/lib/modules';
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     return pianificazione.response;
   } catch (error: unknown) {
     console.error('Error fetching tecnici:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero tecnici';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero tecnici');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

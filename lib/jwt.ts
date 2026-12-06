@@ -36,7 +36,7 @@ export async function verifyToken(token: string): Promise<TokenPayload | null> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecretBytes());
     return payload as TokenPayload;
-  } catch (error) {
+  } catch {
     return null;
   }
 }

@@ -1,20 +1,23 @@
-﻿'use client';
+'use client';
 
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import type { ZodError } from 'zod';
 import { toast } from 'sonner';
-import { Rapportino, Cliente } from '@/types';
-import { format } from 'date-fns';
+import { Rapportino } from '@/types';
+import type { RapportinoImmagine } from '@/types';
 import { auth } from '@/lib/auth';
 import RapportinoStepIndicator from '@/components/rapportino/RapportinoStepIndicator';
+import RapportinoStepOperatore from '@/components/rapportino/steps/RapportinoStepOperatore';
 import RapportinoStepTipologia from '@/components/rapportino/steps/RapportinoStepTipologia';
+import RapportinoStepCliente from '@/components/rapportino/steps/RapportinoStepCliente';
 import RapportinoStepIntervento from '@/components/rapportino/steps/RapportinoStepIntervento';
 import RapportinoStepFirme from '@/components/rapportino/steps/RapportinoStepFirme';
 import RapportinoImageUpload, { type PendingImage } from '@/components/rapportino/RapportinoImageUpload';
-import type { RapportinoImmagine } from '@/types';
-import FormSectionHeader from '@/components/rapportino/FormSectionHeader';
-import { api, fetchWithAuth, parseResponseBody, getApiErrorMessage } from '@/lib/api';
+import RapportinoDraftBanner from '@/components/rapportino/RapportinoDraftBanner';
+import RapportinoFormFooter from '@/components/rapportino/RapportinoFormFooter';
+import { useCatalogoStufe, type Marca, type Modello } from '@/components/rapportino/useCatalogoStufe';
+import { api } from '@/lib/api';
 import { buildClienteIndirizzo } from '@/lib/rapportino-db';
 import { normalizeFirmaDataUrl } from '@/lib/signature';
 import { Card } from '@/components/ui/card';
@@ -41,12 +44,6 @@ import {
   purgeForeignDrafts,
   type RapportinoDraftUiState,
 } from '@/lib/drafts';
-import {
-  getCachedMarche,
-  getCachedModelli,
-  setCachedMarche,
-  setCachedModelli,
-} from '@/lib/catalog-cache';
 import { usePWA } from '@/lib/pwa-context';
 
 interface RapportinoFormProps {
@@ -63,14 +60,11 @@ interface RapportinoFormProps {
 const LEGACY_NEW_RAPPORTINO_DRAFT_KEY = 'rapportino_new';
 const TOTAL_STEPS = RAPPORTINO_FORM_STEPS;
 
-/** Altezza footer fisso mobile: 2 pulsanti impilati + padding + safe area */
-const MOBILE_FOOTER_OFFSET = 'calc(11rem + env(safe-area-inset-bottom, 0px))';
-
 function syncMarcaModelloFromNames(
   marcaNome: string | undefined,
   modelloNome: string | undefined,
-  marche: Array<{ id: string; nome: string }>,
-  modelli: Array<{ id: string; nome: string; marca_id: string }>
+  marche: Marca[],
+  modelli: Modello[]
 ): RapportinoDraftUiState {
   const ui: RapportinoDraftUiState = {};
   if (!marcaNome?.trim()) return ui;
@@ -111,10 +105,10 @@ export default function RapportinoForm({
 
   const [step, setStep] = useState(1);
   const [maxReachableStep, setMaxReachableStep] = useState(1);
-  const draftIdRef = useRef(
+  // Chiave della bozza fissata al montaggio (nuovo rapportino o modifica)
+  const [draftId] = useState(() =>
     initialRapportino ? `edit_${initialRapportino.id}` : newRapportinoDraftKey
   );
-  const clientiListRef = useRef<HTMLDivElement | null>(null);
   const [pendingDraft, setPendingDraft] = useState<ReturnType<typeof getDraftForUser> | null>(() => {
     if (initialRapportino || prefillInterventoId || typeof window === 'undefined') return null;
     const user = auth.getUser();
@@ -133,29 +127,53 @@ export default function RapportinoForm({
   const [operatoreFirmaFromProfile, setOperatoreFirmaFromProfile] = useState(false);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
   const [existingImages, setExistingImages] = useState<RapportinoImmagine[]>([]);
-  const { register, watch, setValue, getValues, reset, setFocus, control, handleSubmit: submitWithRhf } = useForm<RapportinoFormValues>({
+  const {
+    register,
+    setValue,
+    getValues,
+    reset,
+    setFocus,
+    control,
+    subscribe,
+    handleSubmit: submitWithRhf,
+  } = useForm<RapportinoFormValues>({
     defaultValues: getDefaultRapportinoFormValues(initialRapportino),
     shouldUnregister: false,
   });
 
-  const operatore = watch('operatore');
-  const cliente = watch('cliente');
-  const intervento = watch('intervento');
+  const cliente = useWatch({ control, name: 'cliente' });
+  const intervento = useWatch({ control, name: 'intervento' });
+
+  const { isOnline } = usePWA();
+  const catalogo = useCatalogoStufe({ initialRapportino, isOnline, setValue });
+  const {
+    marche,
+    modelli,
+    materiali,
+    marcaId,
+    modelloId,
+    selectedMateriali,
+    showMarcaInput,
+    showModelloInput,
+    applyUiState: applyDraftUiState,
+  } = catalogo;
 
   useEffect(() => {
     reset(getDefaultRapportinoFormValues(initialRapportino));
-  }, [initialRapportino?.id, reset, initialRapportino]);
+  }, [initialRapportino, reset]);
 
   useEffect(() => {
-    if (!initialRapportino?.id) {
-      setExistingImages([]);
-      return;
-    }
+    if (!initialRapportino?.id) return;
     let cancelled = false;
-    api.getRapportinoImmagini(initialRapportino.id).then((imgs) => {
-      if (!cancelled) setExistingImages(imgs);
-    }).catch(() => {});
-    return () => { cancelled = true; };
+    api
+      .getRapportinoImmagini(initialRapportino.id)
+      .then((imgs) => {
+        if (!cancelled) setExistingImages(imgs);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [initialRapportino?.id]);
 
   const applyOperatoreFirma = useCallback(
@@ -175,9 +193,13 @@ export default function RapportinoForm({
     [getValues, setValue]
   );
 
-  const loadOperatoreProfile = useCallback(async () => {
+  /**
+   * Dati operatore e firma: prima dal profilo locale, poi dall'API.
+   * Lo stato React si aggiorna solo nei callback della promise.
+   */
+  const loadOperatoreProfile = useCallback(() => {
     const user = auth.getUser();
-    if (!user) return;
+    if (!user) return Promise.resolve();
 
     const current = getValues('operatore');
     setValue('operatore', {
@@ -188,44 +210,34 @@ export default function RapportinoForm({
       qualifica: current.qualifica?.trim() || user.qualifica || '',
     });
 
-    if (user.firma) {
-      applyOperatoreFirma(user.firma);
-    }
-
-    try {
-      const profile = await api.getUserProfile(user.id);
-      const refreshed = getValues('operatore');
-      setValue('operatore', {
-        nome: refreshed.nome?.trim() || profile.nome || '',
-        cognome: refreshed.cognome?.trim() || profile.cognome || '',
-        telefono: refreshed.telefono?.trim() || profile.telefono || '',
-        email: refreshed.email?.trim() || profile.email || '',
-        qualifica: refreshed.qualifica?.trim() || profile.qualifica || '',
+    return Promise.resolve()
+      .then(() => {
+        if (user.firma) applyOperatoreFirma(user.firma);
+        return api.getUserProfile(user.id);
+      })
+      .then((profile) => {
+        const refreshed = getValues('operatore');
+        setValue('operatore', {
+          nome: refreshed.nome?.trim() || profile.nome || '',
+          cognome: refreshed.cognome?.trim() || profile.cognome || '',
+          telefono: refreshed.telefono?.trim() || profile.telefono || '',
+          email: refreshed.email?.trim() || profile.email || '',
+          qualifica: refreshed.qualifica?.trim() || profile.qualifica || '',
+        });
+        if (profile.firma) {
+          applyOperatoreFirma(profile.firma);
+          auth.updateUser({ ...user, firma: normalizeFirmaDataUrl(profile.firma) });
+        }
+      })
+      .catch(() => {
+        // Profilo locale sufficiente se API non disponibile
       });
-      if (profile.firma) {
-        applyOperatoreFirma(profile.firma);
-        auth.updateUser({ ...user, firma: normalizeFirmaDataUrl(profile.firma) });
-      }
-    } catch {
-      // Profilo locale sufficiente se API non disponibile
-    }
   }, [applyOperatoreFirma, getValues, setValue]);
 
   // Carica dati operatore + firma salvata (profilo / API) — solo se non c'è bozza in sospeso
   useEffect(() => {
     if (initialRapportino || !draftResolved) return;
-
-    let cancelled = false;
-
-    const load = async () => {
-      await loadOperatoreProfile();
-      if (cancelled) return;
-    };
-
-    void load();
-    return () => {
-      cancelled = true;
-    };
+    void loadOperatoreProfile();
   }, [initialRapportino, draftResolved, loadOperatoreProfile]);
 
   // All'ultimo step, riproponi la firma del profilo se ancora vuota
@@ -234,21 +246,18 @@ export default function RapportinoForm({
     void loadOperatoreProfile();
   }, [initialRapportino, draftResolved, step, loadOperatoreProfile]);
 
-  // Precarica dati da intervento pianificato (cliente, data, motivo)
+  // Precarica dati da intervento pianificato (cliente, data, motivo).
+  // Con un intervento da precaricare la bozza non viene proposta (vedi stato iniziale).
   useEffect(() => {
     if (!prefillInterventoId || initialRapportino) return;
 
     deleteDraft(newRapportinoDraftKey);
-    setPendingDraft(null);
-    setDraftResolved(true);
-
     let cancelled = false;
 
-    const loadPrefill = async () => {
-      try {
-        const { prefill, titolo } = await api.getInterventoPianificatoPrefill(prefillInterventoId);
+    api
+      .getInterventoPianificatoPrefill(prefillInterventoId)
+      .then(({ prefill, titolo }) => {
         if (cancelled) return;
-
         if (prefill.cliente) {
           for (const [key, value] of Object.entries(prefill.cliente)) {
             setValue(`cliente.${key}` as `cliente.${keyof RapportinoFormValues['cliente'] & string}`, value, {
@@ -256,7 +265,6 @@ export default function RapportinoForm({
             });
           }
         }
-
         if (prefill.intervento) {
           for (const [key, value] of Object.entries(prefill.intervento)) {
             setValue(`intervento.${key}` as `intervento.${keyof RapportinoFormValues['intervento'] & string}`, value, {
@@ -264,20 +272,18 @@ export default function RapportinoForm({
             });
           }
         }
-
         toast.success(`Dati precaricati da "${titolo}"`);
-      } catch (err: unknown) {
+      })
+      .catch((err: unknown) => {
         if (!cancelled) {
           toast.error(err instanceof Error ? err.message : 'Errore nel precaricamento');
         }
-      }
-    };
+      });
 
-    void loadPrefill();
     return () => {
       cancelled = true;
     };
-  }, [prefillInterventoId, initialRapportino, setValue]);
+  }, [prefillInterventoId, initialRapportino, setValue, newRapportinoDraftKey]);
 
   // Precarica materiale da magazzino (link "Usa nel rapportino")
   const materialePrefilledRef = useRef(false);
@@ -291,24 +297,8 @@ export default function RapportinoForm({
     setValue('intervento.materialiUtilizzati', next, { shouldDirty: true });
     toast.success(`Materiale aggiunto: ${prefillMateriale}`);
   }, [prefillMateriale, initialRapportino, getValues, setValue]);
-  const [clientiEsistenti, setClientiEsistenti] = useState<Cliente[]>([]);
-  const [showClientiList, setShowClientiList] = useState(false);
-  const [isSearchingClienti, setIsSearchingClienti] = useState(false);
-  
-  // Stati per marche, modelli e materiali
-  const [marche, setMarche] = useState<Array<{ id: string; nome: string }>>([]);
-  const [modelli, setModelli] = useState<Array<{ id: string; nome: string; marca_id: string }>>([]);
-  const [materiali, setMateriali] = useState<Array<{ id: string; nome: string; descrizione?: string; modello_id: string }>>([]);
-  const [selectedMateriali, setSelectedMateriali] = useState<string[]>([]);
-  const [marcaId, setMarcaId] = useState<string>('');
-  const [modelloId, setModelloId] = useState<string>('');
-  const [showMarcaInput, setShowMarcaInput] = useState(false);
-  const [showModelloInput, setShowModelloInput] = useState(false);
-  const [showMaterialeInput, setShowMaterialeInput] = useState(false);
-  const [newMaterialeNome, setNewMaterialeNome] = useState('');
-  const { isOnline } = usePWA();
+
   useEffect(() => {
-    if (typeof window === 'undefined') return;
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
@@ -332,31 +322,31 @@ export default function RapportinoForm({
         if (initialRapportino || !draftResolved) return;
         const userId = auth.getUser()?.id;
         saveDraft(
-          draftIdRef.current,
+          draftId,
           buildDraftPayload(),
           step,
           userId ? { userId } : undefined
         );
       }, 2000),
-    [initialRapportino, draftResolved, buildDraftPayload, step]
+    [initialRapportino, draftResolved, buildDraftPayload, step, draftId]
   );
 
+  // Salvataggio bozza (debounce) a ogni modifica dei valori del form
   useEffect(() => {
     if (initialRapportino || !draftResolved) return;
-    const sub = watch(() => persistDraft());
-    return () => sub.unsubscribe();
-  }, [watch, persistDraft, initialRapportino, draftResolved]);
+    return subscribe({ formState: { values: true }, callback: () => persistDraft() });
+  }, [subscribe, persistDraft, initialRapportino, draftResolved]);
 
   useEffect(() => {
     if (initialRapportino || !draftResolved) return;
     const userId = auth.getUser()?.id;
     saveDraft(
-      draftIdRef.current,
+      draftId,
       buildDraftPayload(),
       step,
       userId ? { userId } : undefined
     );
-  }, [step, initialRapportino, draftResolved, buildDraftPayload]);
+  }, [step, initialRapportino, draftResolved, buildDraftPayload, draftId]);
 
   const goToStep = useCallback(
     (target: number) => {
@@ -367,16 +357,7 @@ export default function RapportinoForm({
     [step, maxReachableStep]
   );
 
-  const applyDraftUiState = useCallback((ui?: RapportinoDraftUiState) => {
-    if (!ui) return;
-    if (ui.marcaId) setMarcaId(ui.marcaId);
-    if (ui.modelloId) setModelloId(ui.modelloId);
-    if (ui.selectedMateriali) setSelectedMateriali(ui.selectedMateriali);
-    if (ui.showMarcaInput != null) setShowMarcaInput(ui.showMarcaInput);
-    if (ui.showModelloInput != null) setShowModelloInput(ui.showModelloInput);
-  }, []);
-
-  const resumeDraft = async () => {
+  const resumeDraft = () => {
     if (!pendingDraft) return;
 
     const { form: rawForm, ui } = parseRapportinoDraftPayload(pendingDraft.data);
@@ -396,13 +377,9 @@ export default function RapportinoForm({
 
     // Bozze vecchie senza ui: ripristina marca/modello dai nomi salvati
     if (!ui?.marcaId && draftData.intervento.marca && marche.length > 0) {
-      const synced = syncMarcaModelloFromNames(
-        draftData.intervento.marca,
-        draftData.intervento.modello,
-        marche,
-        modelli
+      applyDraftUiState(
+        syncMarcaModelloFromNames(draftData.intervento.marca, draftData.intervento.modello, marche, modelli)
       );
-      applyDraftUiState(synced);
     }
 
     setOperatoreFirmaFromProfile(false);
@@ -419,240 +396,29 @@ export default function RapportinoForm({
     reset(getDefaultRapportinoFormValues());
     setStep(1);
     setMaxReachableStep(1);
-    setMarcaId('');
-    setModelloId('');
-    setSelectedMateriali([]);
-    setShowMarcaInput(false);
-    setShowModelloInput(false);
+    catalogo.resetSelection();
     void loadOperatoreProfile();
     toast.message('Bozza scartata');
   };
 
-  // Cerca clienti esistenti quando nome e cognome sono inseriti
-  useEffect(() => {
-    const searchClienti = async () => {
-      const nome = cliente.nome.trim();
-      const cognome = cliente.cognome.trim();
-      const queryComposta = `${nome} ${cognome}`.trim();
-      const hasSearchText = nome.length >= 2 || cognome.length >= 2 || queryComposta.length >= 3;
-
-      if (step === 3 && hasSearchText) {
-        setIsSearchingClienti(true);
-        try {
-          const response = await fetchWithAuth(
-            `/api/clienti/search?nome=${encodeURIComponent(nome)}&cognome=${encodeURIComponent(cognome)}&q=${encodeURIComponent(queryComposta)}`
-          );
-          if (response.ok) {
-            const data = await parseResponseBody<Cliente[]>(response);
-            if (Array.isArray(data)) {
-              setClientiEsistenti(data);
-              setShowClientiList(data.length > 0);
-            }
-          } else {
-            setClientiEsistenti([]);
-            setShowClientiList(false);
-          }
-        } catch (error) {
-          console.error('Errore nella ricerca clienti:', error);
-        } finally {
-          setIsSearchingClienti(false);
-        }
-      } else {
-        setClientiEsistenti([]);
-        setShowClientiList(false);
-      }
-    };
-
-    const timeoutId = setTimeout(searchClienti, 500); // Debounce di 500ms
-    return () => clearTimeout(timeoutId);
-  }, [cliente.nome, cliente.cognome, step]);
-
-  // Chiudi la lista quando si clicca fuori
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (showClientiList && !target.closest('.clienti-list-container')) {
-        setShowClientiList(false);
-      }
-    };
-
-    if (showClientiList) {
-      document.addEventListener('mousedown', handleClickOutside);
-      return () => document.removeEventListener('mousedown', handleClickOutside);
-    }
-  }, [showClientiList]);
-
-  useEffect(() => {
-    if (showClientiList && clientiEsistenti.length > 0) {
-      requestAnimationFrame(() => {
-        clientiListRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      });
-    }
-  }, [showClientiList, clientiEsistenti.length]);
-
-  // Offline: input testuale diretto per marca/modello (senza catalogo API)
-  useEffect(() => {
-    if (!isOnline && !initialRapportino) {
-      setShowMarcaInput(true);
-      setShowModelloInput(true);
-    }
-  }, [isOnline, initialRapportino]);
-
-  // Carica marche (cache locale prima, poi API se online)
-  useEffect(() => {
-    const cached = getCachedMarche();
-    if (cached.length > 0) {
-      setMarche(cached);
-    }
-
-    if (!isOnline) return;
-
-    const loadMarche = async () => {
-      try {
-        const response = await fetchWithAuth('/api/marche');
-        if (response.ok) {
-          const data = await parseResponseBody<Array<{ id: string; nome: string }>>(response);
-          if (Array.isArray(data)) {
-            setMarche(data);
-            setCachedMarche(data);
-          }
-        }
-      } catch (error) {
-        console.error('Errore nel caricamento marche:', error);
-      }
-    };
-    loadMarche();
-  }, [isOnline]);
-
   // Dopo ripristino bozza: allinea marca/modello quando il catalogo è caricato
-  useEffect(() => {
-    if (!draftResolved || initialRapportino || pendingDraft || marcaId) return;
+  // (aggiustamento di stato durante il render, una volta per versione del catalogo)
+  const [catalogSyncedFor, setCatalogSyncedFor] = useState<{ marche: Marca[]; modelli: Modello[] } | null>(null);
+  if (
+    draftResolved &&
+    !initialRapportino &&
+    !pendingDraft &&
+    !marcaId &&
+    marche.length > 0 &&
+    (catalogSyncedFor?.marche !== marche || catalogSyncedFor?.modelli !== modelli)
+  ) {
+    setCatalogSyncedFor({ marche, modelli });
     const marcaNome = getValues('intervento.marca')?.trim();
-    const modelloNome = getValues('intervento.modello')?.trim();
-    if (!marcaNome || marche.length === 0) return;
-    const synced = syncMarcaModelloFromNames(marcaNome, modelloNome, marche, modelli);
-    if (synced.marcaId || synced.showMarcaInput) applyDraftUiState(synced);
-  }, [
-    draftResolved,
-    initialRapportino,
-    pendingDraft,
-    marcaId,
-    marche,
-    modelli,
-    getValues,
-    applyDraftUiState,
-  ]);
-
-  // In modifica: preseleziona marca quando marche è caricata
-  useEffect(() => {
-    if (!initialRapportino?.intervento?.marca || marche.length === 0) return;
-    const marcaNome = initialRapportino.intervento.marca.trim();
-    const found = marche.find((m) => m.nome.toLowerCase() === marcaNome.toLowerCase());
-    if (found) {
-      setMarcaId(found.id);
-      setShowMarcaInput(false);
-    } else {
-      setMarcaId('');
-      setShowMarcaInput(true);
-      if (initialRapportino.intervento.modello) setShowModelloInput(true);
+    if (marcaNome) {
+      const synced = syncMarcaModelloFromNames(marcaNome, getValues('intervento.modello')?.trim(), marche, modelli);
+      if (synced.marcaId || synced.showMarcaInput) applyDraftUiState(synced);
     }
-  }, [initialRapportino?.intervento?.marca, initialRapportino?.intervento?.modello, marche]);
-
-  // In modifica: preseleziona modello quando modelli è caricato
-  useEffect(() => {
-    if (!initialRapportino?.intervento?.modello || !marcaId) return;
-    if (modelli.length === 0) {
-      setShowModelloInput(true);
-      return;
-    }
-    const modelloNome = initialRapportino.intervento.modello.trim();
-    const found = modelli.find((m) => m.nome.toLowerCase() === modelloNome.toLowerCase());
-    if (found) {
-      setModelloId(found.id);
-      setShowModelloInput(false);
-    } else {
-      setShowModelloInput(true);
-    }
-  }, [initialRapportino?.intervento?.modello, modelli, marcaId]);
-
-  // Carica modelli quando cambia la marca (cache locale + API se online)
-  useEffect(() => {
-    const loadModelli = async () => {
-      if (marcaId) {
-        const cached = getCachedModelli(marcaId);
-        if (cached.length > 0) {
-          setModelli(cached);
-        }
-
-        if (!isOnline) return;
-
-        try {
-          const response = await fetchWithAuth(`/api/modelli?marca_id=${marcaId}`);
-          if (response.ok) {
-            const data = await parseResponseBody<Array<{ id: string; nome: string; marca_id: string }>>(response);
-            if (Array.isArray(data)) {
-              setModelli(data);
-              setCachedModelli(marcaId, data);
-            }
-          }
-        } catch (error) {
-          console.error('Errore nel caricamento modelli:', error);
-        }
-      } else {
-        setModelli([]);
-        setModelloId('');
-        if (!initialRapportino) {
-          setValue('intervento.modello', '');
-        }
-        setMateriali([]);
-        setSelectedMateriali([]);
-      }
-    };
-    loadModelli();
-  }, [marcaId, initialRapportino, isOnline]);
-
-  // Carica materiali quando cambia il modello
-  useEffect(() => {
-    const loadMateriali = async () => {
-      if (modelloId) {
-        try {
-          const response = await fetchWithAuth(`/api/materiali?modello_id=${modelloId}`);
-          if (response.ok) {
-            const data = await parseResponseBody<Array<{ id: string; nome: string; descrizione?: string; modello_id: string }>>(response);
-            if (Array.isArray(data)) {
-              setMateriali(data);
-            }
-          }
-        } catch (error) {
-          console.error('Errore nel caricamento materiali:', error);
-        }
-      } else {
-        setMateriali([]);
-        setSelectedMateriali([]);
-      }
-    };
-    loadMateriali();
-  }, [modelloId]);
-
-  const handleSelectCliente = (c: Cliente) => {
-    setValue('cliente', {
-      nome: c.nome,
-      cognome: c.cognome,
-      ragioneSociale: (c.ragioneSociale as string | undefined) || cliente.ragioneSociale || '',
-      via: c.via || c.indirizzo || '',
-      numeroCivico: c.numeroCivico || '',
-      indirizzo: c.indirizzo,
-      citta: c.citta,
-      cap: c.cap,
-      provincia: c.provincia || '',
-      telefono: c.telefono,
-      email: (c.email as string | undefined) || cliente.email || '',
-      partitaIva: (c.partitaIva as string | undefined) || cliente.partitaIva || '',
-      codiceFiscale: (c.codiceFiscale as string | undefined) || cliente.codiceFiscale || '',
-    });
-    setShowClientiList(false);
-    setClientiEsistenti([]);
-  };
+  }
 
   const focusFirstIssue = (error: ZodError) => {
     const path = error.issues[0]?.path;
@@ -773,7 +539,7 @@ export default function RapportinoForm({
       dataCreazione: initialRapportino?.dataCreazione ?? new Date().toISOString(),
     };
 
-    deleteDraft(draftIdRef.current);
+    deleteDraft(draftId);
     const files = pendingImages.map((p) => p.file);
     const result = await onSave(rapportino, files.length ? { pendingImages: files } : undefined);
     return result === 'offline' ? 'offline' : 'online';
@@ -838,358 +604,47 @@ export default function RapportinoForm({
       </div>
 
       {!initialRapportino && pendingDraft && (
-        <div className="mb-6 flex flex-col gap-3 rounded-md border border-amber-200 bg-amber-50 p-4 dark:border-amber-800/50 dark:bg-amber-900/20 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-sm font-medium text-amber-900 dark:text-amber-100">
-            Hai una bozza salvata allo step {pendingDraft.step || 1} di {TOTAL_STEPS}. Vuoi riprendere da dove avevi lasciato?
-          </p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={resumeDraft}
-              className="rounded-xl bg-primary-500 px-4 py-2 text-sm font-bold text-white hover:bg-primary-600"
-            >
-              Riprendi
-            </button>
-            <button
-              type="button"
-              onClick={discardDraft}
-              className="rounded-xl border border-amber-300 px-4 py-2 text-sm font-medium text-amber-900 dark:border-amber-700 dark:text-amber-100"
-            >
-              Scarta
-            </button>
-          </div>
-        </div>
+        <RapportinoDraftBanner
+          step={pendingDraft.step || 1}
+          totalSteps={TOTAL_STEPS}
+          onResume={resumeDraft}
+          onDiscard={discardDraft}
+        />
       )}
 
-      {step === 1 && (
-        <div className="space-y-6 pb-2 sm:pb-0">
-          <div className="mb-6 flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-3 sm:items-center sm:gap-4 sm:p-4">
-            <div className="shrink-0 rounded-xl bg-primary/10 p-2.5 text-primary ring-1 ring-inset ring-primary/20 sm:p-3">
-              <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-              </svg>
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base sm:text-lg font-bold text-foreground">Dati Operatore</h3>
-              <p className="text-sm text-muted-foreground font-medium">Inserisci le informazioni dell&apos;operatore che esegue l&apos;intervento</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Nome <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                {...register('operatore.nome')}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Cognome <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                {...register('operatore.cognome')}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Telefono <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="tel"
-                {...register('operatore.telefono')}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Email
-              </label>
-              <input
-                type="email"
-                {...register('operatore.email')}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Qualifica <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                {...register('operatore.qualifica')}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground scroll-mb-[calc(11rem+env(safe-area-inset-bottom,0px))]"
-                placeholder="Es. Tecnico specializzato"
-                required
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {step === 1 && <RapportinoStepOperatore register={register} />}
 
       {step === 2 && (
         <RapportinoStepTipologia intervento={intervento} setValue={setValue} />
       )}
 
-      {step === 3 && (
-        <div className="space-y-6">
-          <FormSectionHeader
-            iconClassName="bg-primary/10 text-primary ring-1 ring-inset ring-primary/20"
-            icon={
-              <svg className="w-5 h-5 sm:w-6 sm:h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-              </svg>
-            }
-            title="Dati Cliente"
-            description="Inserisci le informazioni del cliente per cui viene eseguito l'intervento"
-          />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div className="relative">
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Nome <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={cliente.nome}
-                onChange={(e) => {
-                  setValue('cliente.nome', e.target.value);
-                  setShowClientiList(true);
-                }}
-                onFocus={() => {
-                  if (clientiEsistenti.length > 0) {
-                    setShowClientiList(true);
-                  }
-                }}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-              {isSearchingClienti && (
-                <div className="absolute right-4 top-10">
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-primary-600"></div>
-                </div>
-              )}
-            </div>
-            <div className="relative">
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Cognome <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={cliente.cognome}
-                onChange={(e) => {
-                  setValue('cliente.cognome', e.target.value);
-                  setShowClientiList(true);
-                }}
-                onFocus={() => {
-                  if (clientiEsistenti.length > 0) {
-                    setShowClientiList(true);
-                  }
-                }}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-            </div>
-            
-            {/* Lista clienti esistenti */}
-            {showClientiList && clientiEsistenti.length > 0 && (
-              <div ref={clientiListRef} className="md:col-span-2 relative z-10 clienti-list-container">
-                <div className="mt-2 max-h-48 overflow-y-auto overscroll-contain rounded-md border border-border bg-card shadow-md sm:max-h-64">
-                  <div className="border-b border-border bg-muted/40 p-3">
-                    <p className="flex items-center gap-2 text-xs font-bold text-foreground">
-                      <svg className="h-4 w-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      Trovati {clientiEsistenti.length} cliente{clientiEsistenti.length > 1 ? 'i' : ''} esistente{clientiEsistenti.length > 1 ? 'i' : ''} - Seleziona per precompilare i dati
-                    </p>
-                  </div>
-                  <div className="divide-y divide-border">
-                    {clientiEsistenti.map((clienteEsistente) => (
-                      <button
-                        key={clienteEsistente.nome + clienteEsistente.cognome + clienteEsistente.telefono}
-                        type="button"
-                        onClick={() => handleSelectCliente(clienteEsistente)}
-                        className="min-h-11 w-full p-4 text-left transition-colors hover:bg-primary/10"
-                      >
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1">
-                            <p className="font-bold text-foreground">
-                              {clienteEsistente.nome} {clienteEsistente.cognome}
-                              {clienteEsistente.ragioneSociale && (
-                                <span className="text-sm font-medium text-muted-foreground ml-2">
-                                  • {clienteEsistente.ragioneSociale}
-                                </span>
-                              )}
-                            </p>
-                            <p className="mt-1 text-sm font-medium text-muted-foreground">
-                              {clienteEsistente.indirizzo}, {clienteEsistente.citta} ({clienteEsistente.cap})
-                            </p>
-                            <p className="mt-1 text-sm font-medium text-muted-foreground">
-                              📞 {clienteEsistente.telefono}
-                              {clienteEsistente.email && ` • ✉️ ${clienteEsistente.email}`}
-                            </p>
-                          </div>
-                          <svg className="w-5 h-5 text-primary-600 dark:text-primary-400 ml-2 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                          </svg>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                  <div className="border-t border-border bg-muted/40 p-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowClientiList(false);
-                        setClientiEsistenti([]);
-                      }}
-                      className="text-xs font-bold text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      Continua con nuovo cliente
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-            <div className="md:col-span-2">
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Ragione Sociale
-              </label>
-              <input
-                type="text"
-                value={cliente.ragioneSociale}
-                onChange={(e) => setValue('cliente.ragioneSociale', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Via <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={cliente.via || ''}
-                onChange={(e) => setValue('cliente.via', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Numero civico
-              </label>
-              <input
-                type="text"
-                value={cliente.numeroCivico || ''}
-                onChange={(e) => setValue('cliente.numeroCivico', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Località <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="text"
-                value={cliente.citta}
-                onChange={(e) => setValue('cliente.citta', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Provincia
-              </label>
-              <input
-                type="text"
-                value={cliente.provincia || ''}
-                onChange={(e) => setValue('cliente.provincia', e.target.value)}
-                maxLength={2}
-                placeholder="Es. MI"
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground uppercase"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Telefono <span className="text-red-500">*</span>
-              </label>
-              <input
-                type="tel"
-                value={cliente.telefono}
-                onChange={(e) => setValue('cliente.telefono', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-                required
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Email
-              </label>
-              <input
-                type="email"
-                value={cliente.email}
-                onChange={(e) => setValue('cliente.email', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Partita IVA
-              </label>
-              <input
-                type="text"
-                value={cliente.partitaIva}
-                onChange={(e) => setValue('cliente.partitaIva', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-bold text-foreground">
-                Codice Fiscale
-              </label>
-              <input
-                type="text"
-                value={cliente.codiceFiscale}
-                onChange={(e) => setValue('cliente.codiceFiscale', e.target.value)}
-                className="w-full px-4 py-3 border border-input rounded-md focus:ring-2 focus:ring-ring text-foreground bg-background placeholder:text-muted-foreground"
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {step === 3 && <RapportinoStepCliente cliente={cliente} setValue={setValue} />}
 
       {step === 4 && (
         <>
           <RapportinoStepIntervento
             intervento={intervento}
             setValue={setValue}
-            marche={marche}
-            modelli={modelli}
-            materiali={materiali}
-            marcaId={marcaId}
-            modelloId={modelloId}
-            showMarcaInput={showMarcaInput}
-            showModelloInput={showModelloInput}
-            selectedMateriali={selectedMateriali}
-            showMaterialeInput={showMaterialeInput}
-            newMaterialeNome={newMaterialeNome}
-            setMarcaId={setMarcaId}
-            setModelloId={setModelloId}
-            setShowMarcaInput={setShowMarcaInput}
-            setShowModelloInput={setShowModelloInput}
-            setMarche={setMarche}
-            setModelli={setModelli}
-            setMateriali={setMateriali}
-            setSelectedMateriali={setSelectedMateriali}
-            setShowMaterialeInput={setShowMaterialeInput}
-            setNewMaterialeNome={setNewMaterialeNome}
+            marche={catalogo.marche}
+            modelli={catalogo.modelli}
+            materiali={catalogo.materiali}
+            marcaId={catalogo.marcaId}
+            modelloId={catalogo.modelloId}
+            showMarcaInput={catalogo.showMarcaInput}
+            showModelloInput={catalogo.showModelloInput}
+            selectedMateriali={catalogo.selectedMateriali}
+            showMaterialeInput={catalogo.showMaterialeInput}
+            newMaterialeNome={catalogo.newMaterialeNome}
+            setMarcaId={catalogo.setMarcaId}
+            setModelloId={catalogo.setModelloId}
+            setShowMarcaInput={catalogo.setShowMarcaInput}
+            setShowModelloInput={catalogo.setShowModelloInput}
+            setMarche={catalogo.setMarche}
+            setModelli={catalogo.setModelli}
+            setMateriali={catalogo.setMateriali}
+            setSelectedMateriali={catalogo.setSelectedMateriali}
+            setShowMaterialeInput={catalogo.setShowMaterialeInput}
+            setNewMaterialeNome={catalogo.setNewMaterialeNome}
           />
           <div className="mt-6">
             <RapportinoImageUpload
@@ -1213,51 +668,13 @@ export default function RapportinoForm({
         />
       )}
 
-
-      <div
-        className="sm:hidden"
-        style={{ height: MOBILE_FOOTER_OFFSET }}
-        aria-hidden
+      <RapportinoFormFooter
+        step={step}
+        totalSteps={TOTAL_STEPS}
+        onBack={() => step > 1 && setStep(step - 1)}
+        onNext={handleNextStep}
+        onSave={handleConfirmSave}
       />
-
-      <div className="fixed bottom-0 left-0 right-0 z-[45] border-t border-border bg-card p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:static sm:z-auto sm:mt-10 sm:border-t sm:bg-transparent sm:p-0">
-        <div className="mx-auto flex max-w-4xl flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-          <button
-            type="button"
-            onClick={() => step > 1 && setStep(step - 1)}
-            disabled={step === 1}
-            className="flex w-full items-center justify-center gap-2 rounded-md border border-border px-8 py-4 font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
-          >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-            </svg>
-            Indietro
-          </button>
-          {step < TOTAL_STEPS ? (
-            <button
-              type="button"
-              onClick={handleNextStep}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-primary px-8 py-4 font-medium text-primary-foreground transition-colors hover:bg-primary/90 sm:w-auto"
-            >
-              Avanti
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-              </svg>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleConfirmSave}
-              className="flex w-full items-center justify-center gap-2 rounded-md bg-emerald-600 px-8 py-4 font-medium text-white transition-colors hover:bg-emerald-700 sm:w-auto"
-            >
-              <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-              </svg>
-              Salva Rapportino
-            </button>
-          )}
-        </div>
-      </div>
     </Card>
   );
 }

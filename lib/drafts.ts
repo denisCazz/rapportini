@@ -50,14 +50,14 @@ export function parseRapportinoDraftPayload(data: unknown): RapportinoDraftPaylo
 
 export interface DeletedItem {
   id: string;
-  data: any;
+  data: unknown;
   deletedAt: number;
 }
 
 // Salva una bozza
 export function saveDraft(
   draftId: string,
-  data: any,
+  data: Draft['data'],
   step: number = 0,
   options?: { userId?: string }
 ): void {
@@ -168,7 +168,7 @@ export function clearDrafts(): void {
 // ============================================
 
 // Salva un elemento eliminato per possibile ripristino
-export function saveDeletedItem(id: string, data: any): void {
+export function saveDeletedItem(id: string, data: unknown): void {
   if (typeof window === 'undefined') return;
   
   try {
@@ -239,13 +239,13 @@ export function clearDeletedItems(): void {
 // ============================================
 
 // Debounce per salvataggio automatico
-export function debounce<T extends (...args: any[]) => any>(
-  func: T,
+export function debounce<A extends unknown[]>(
+  func: (...args: A) => unknown,
   wait: number
-): (...args: Parameters<T>) => void {
-  let timeout: NodeJS.Timeout | null = null;
-  
-  return (...args: Parameters<T>) => {
+): (...args: A) => void {
+  let timeout: ReturnType<typeof setTimeout> | null = null;
+
+  return (...args: A) => {
     if (timeout) {
       clearTimeout(timeout);
     }

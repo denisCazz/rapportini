@@ -2,15 +2,15 @@
 FROM node:22-alpine AS builder
 WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
-COPY package.json package-lock.json* ./
-RUN npm ci
-COPY prisma ./prisma
-COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 # URL solo per `prisma generate` in build (non serve DB raggiungibile)
 ARG DATABASE_URL=postgresql://build:build@127.0.0.1:5432/build?schema=public
 ENV DATABASE_URL=$DATABASE_URL
-RUN npx prisma generate
+COPY package.json package-lock.json* ./
+# Lo schema serve già qui: `npm ci` lancia il postinstall `prisma generate`
+COPY prisma ./prisma
+RUN npm ci
+COPY . .
 RUN npm run build
 
 # Run

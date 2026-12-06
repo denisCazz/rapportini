@@ -28,6 +28,17 @@ interface BillingSummary {
   }>;
 }
 
+async function fetchBillingSummary(): Promise<{ summary: BillingSummary | null; stripeEnabled: boolean }> {
+  const res = await fetchWithAuth('/api/billing/portal');
+  const data = await parseResponseBody<{
+    data?: BillingSummary;
+    stripeEnabled?: boolean;
+    error?: string;
+  }>(res);
+  if (!res.ok) throw new Error(data?.error || 'Errore caricamento');
+  return { summary: data?.data ?? null, stripeEnabled: Boolean(data?.stripeEnabled) };
+}
+
 export default function AbbonamentoContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -40,28 +51,23 @@ export default function AbbonamentoContent() {
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [portalLoading, setPortalLoading] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await fetchWithAuth('/api/billing/portal');
-      const data = await parseResponseBody<{
-        data?: BillingSummary;
-        stripeEnabled?: boolean;
-        error?: string;
-      }>(res);
-      if (!res.ok) throw new Error(data?.error || 'Errore caricamento');
-      setSummary(data?.data ?? null);
-      setStripeEnabled(Boolean(data?.stripeEnabled));
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchBillingSummary()
+        .then((result) => {
+          setSummary(result.summary);
+          setStripeEnabled(result.stripeEnabled);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   useEffect(() => {

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { randomUUID } from 'crypto';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest, getUserIdFromRequest } from '@/lib/api-auth';
@@ -54,7 +55,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   } catch (error: unknown) {
     console.error('Error listing immagini:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Errore nel recupero immagini' },
+      { error: getSafeErrorMessage(error, 'Errore nel recupero immagini') },
       { status: 500 }
     );
   }
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest, { params }: RouteContext) {
   } catch (error: unknown) {
     console.error('Error uploading immagine:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Errore nel caricamento immagine' },
+      { error: getSafeErrorMessage(error, 'Errore nel caricamento immagine') },
       { status: 500 }
     );
   }

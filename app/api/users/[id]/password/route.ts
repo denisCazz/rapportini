@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
+import { invalidateSessionUser } from '@/lib/session-user';
 import { prisma } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { changePasswordSchema, validateRequest } from '@/lib/validation';
@@ -55,6 +57,7 @@ export async function POST(
         where: { id, org_id: targetUser.org_id },
         data: { password_hash: passwordHash, must_change_password: false },
       });
+      invalidateSessionUser(id);
 
       void writeAuditLog({
         org_id: targetUser.org_id,
@@ -102,6 +105,7 @@ export async function POST(
       where: { id, org_id: orgId },
       data: { password_hash: passwordHash, must_change_password: false },
     });
+    invalidateSessionUser(id);
 
     void writeAuditLog({
       org_id: orgId,
@@ -115,7 +119,7 @@ export async function POST(
     return NextResponse.json({ success: true, message: 'Password cambiata con successo' });
   } catch (error: unknown) {
     console.error('Error changing password:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel cambio password';
+    const message = getSafeErrorMessage(error, 'Errore nel cambio password');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

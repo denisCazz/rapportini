@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest, getUserIdFromRequest } from '@/lib/api-auth';
 import { isOrgAdminRole } from '@/lib/roles';
@@ -246,7 +247,7 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error: unknown) {
     console.error('Error fetching clienti admin:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero dei clienti';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero dei clienti');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

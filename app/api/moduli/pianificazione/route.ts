@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -157,7 +158,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('Error fetching pianificazione:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero della pianificazione';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero della pianificazione');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -207,7 +208,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ data: mapInterventoPianificato(created) }, { status: 201 });
   } catch (error: unknown) {
     console.error('Error creating pianificazione:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella creazione';
+    const message = getSafeErrorMessage(error, 'Errore nella creazione');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

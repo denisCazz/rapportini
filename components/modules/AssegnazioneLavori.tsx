@@ -89,7 +89,8 @@ export default function AssegnazioneLavori() {
   const [tecnici, setTecnici] = useState<TecnicoCaricoLavoro[]>([]);
   const [nonAssegnati, setNonAssegnati] = useState<InterventoPianificato[]>([]);
   const [totale, setTotale] = useState(0);
-  const [loading, setLoading] = useState(true);
+  // Periodo per cui i dati a schermo sono aggiornati: se diverso da quello scelto, sta caricando
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [assigning, setAssigning] = useState<string | null>(null);
   const [dataInizio, setDataInizio] = useState(() => toIsoDate(new Date()));
@@ -99,23 +100,27 @@ export default function AssegnazioneLavori() {
     return toIsoDate(d);
   });
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await api.getAssegnazioneLavori(dataInizio, dataFine);
-      setTecnici(data.tecnici);
-      setNonAssegnati(data.nonAssegnati);
-      setTotale(data.totaleInterventi);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
+  const loadKey = `${dataInizio}|${dataFine}`;
+  const loading = loadedKey !== loadKey;
+
+  const loadData = useCallback(() => {
+    const key = `${dataInizio}|${dataFine}`;
+    return api
+      .getAssegnazioneLavori(dataInizio, dataFine)
+      .then((data) => {
+        setTecnici(data.tecnici);
+        setNonAssegnati(data.nonAssegnati);
+        setTotale(data.totaleInterventi);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+      })
+      .finally(() => setLoadedKey(key));
   }, [dataInizio, dataFine]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleDropOnTecnico = async (tecnicoId: string, interventoId: string) => {

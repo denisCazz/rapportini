@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
+import { useHydrated } from '@/lib/use-hydrated';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -8,24 +9,18 @@ const STORAGE_KEY = 'cookie_consent_accepted';
 
 export default function CookieConsent() {
   const pathname = usePathname();
-  const [visible, setVisible] = useState(false);
+  const hydrated = useHydrated();
+  const [dismissed, setDismissed] = useState(false);
   const isRapportinoForm =
     pathname?.startsWith('/rapportini/nuovo') || pathname?.startsWith('/rapportini/modifica');
 
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const accepted = localStorage.getItem(STORAGE_KEY);
-    if (!accepted) {
-      setVisible(true);
-    }
-  }, []);
-
   const handleAccept = () => {
     localStorage.setItem(STORAGE_KEY, 'true');
-    setVisible(false);
+    setDismissed(true);
   };
 
-  if (!visible) return null;
+  // localStorage si legge solo dopo l'hydration (sul server non esiste)
+  if (!hydrated || dismissed || localStorage.getItem(STORAGE_KEY)) return null;
 
   return (
     <div

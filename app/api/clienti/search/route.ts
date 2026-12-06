@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { resolveAuthenticatedTenant } from '@/lib/tenant-context';
 import { Prisma } from '@prisma/client';
@@ -78,7 +79,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(risultati);
   } catch (error: unknown) {
     console.error('Error searching clienti:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella ricerca clienti';
+    const message = getSafeErrorMessage(error, 'Errore nella ricerca clienti');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

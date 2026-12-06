@@ -1,4 +1,4 @@
-import * as XLSX from 'xlsx';
+import writeXlsxFile from 'write-excel-file/browser';
 import { saveAs } from 'file-saver';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
@@ -7,6 +7,56 @@ import { Rapportino } from '@/types';
 interface ExportOptions {
   filename?: string;
   format: 'xlsx' | 'csv';
+}
+
+type Cell = string | number | null | undefined;
+type TableRow = Record<string, Cell>;
+
+const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+/**
+ * Neutralizza la CSV/formula injection: celle che iniziano con = + - @ (o tab/CR)
+ * vengono interpretate come formule da Excel/LibreOffice.
+ */
+export function sanitizeSpreadsheetCell(value: Cell): string | number {
+  if (typeof value !== 'string') return value ?? '';
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
+export function toCsv(rows: TableRow[]): string {
+  if (rows.length === 0) return '';
+  const headers = Object.keys(rows[0]);
+  const escape = (v: Cell) => {
+    const str = String(sanitizeSpreadsheetCell(v ?? ''));
+    return /[",\n\r;]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+  const lines = [headers.map(escape).join(',')];
+  for (const row of rows) lines.push(headers.map((h) => escape(row[h])).join(','));
+  // BOM per far riconoscere UTF-8 (accenti) a Excel
+  return '\uFEFF' + lines.join('\r\n');
+}
+
+async function downloadTable(
+  rows: TableRow[],
+  opts: { filename: string; fileFormat: ExportOptions['format']; sheet: string; widths: number[] }
+) {
+  const { filename, fileFormat, sheet, widths } = opts;
+  if (fileFormat === 'csv') {
+    saveAs(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), `${filename}.csv`);
+    return;
+  }
+  const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+  const sheetData = [
+    headers.map((header) => ({ value: header, fontWeight: 'bold' as const })),
+    // In xlsx le stringhe restano stringhe (mai formule): niente prefisso, a differenza del CSV
+    ...rows.map((row) => headers.map((header) => ({ value: row[header] ?? '' }))),
+  ];
+  const blob = await writeXlsxFile(sheetData, {
+    sheet,
+    columns: headers.map((_, i) => ({ width: widths[i] })),
+    stickyRowsCount: 1,
+  }).toBlob();
+  saveAs(new Blob([blob], { type: XLSX_MIME }), `${filename}.xlsx`);
 }
 
 // Export rapportini in Excel/CSV
@@ -37,50 +87,35 @@ export function exportRapportini(rapportini: Rapportino[], options: ExportOption
     'Data Creazione': r.dataCreazione ? format(new Date(r.dataCreazione), 'dd/MM/yyyy HH:mm', { locale: it }) : '',
   }));
 
-  // Crea workbook
-  const ws = XLSX.utils.json_to_sheet(data);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Rapportini');
-
-  // Imposta larghezza colonne
-  const colWidths = [
-    { wch: 36 }, // ID
-    { wch: 12 }, // Data
-    { wch: 8 },  // Ora
-    { wch: 20 }, // Operatore
-    { wch: 20 }, // Cliente
-    { wch: 25 }, // Ragione Sociale
-    { wch: 30 }, // Indirizzo
-    { wch: 15 }, // Città
-    { wch: 8 },  // CAP
-    { wch: 15 }, // Telefono
-    { wch: 25 }, // Email
-    { wch: 10 }, // Tipo Stufa
-    { wch: 15 }, // Marca
-    { wch: 15 }, // Modello
-    { wch: 15 }, // Numero Serie
-    { wch: 20 }, // Tipo Intervento
-    { wch: 50 }, // Descrizione
-    { wch: 30 }, // Materiali
-    { wch: 30 }, // Note
-    { wch: 18 }, // Data Creazione
-  ];
-  ws['!cols'] = colWidths;
-
-  // Export
-  if (fileFormat === 'xlsx') {
-    const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    saveAs(blob, `${filename}.xlsx`);
-  } else {
-    const csvContent = XLSX.utils.sheet_to_csv(ws);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
-    saveAs(blob, `${filename}.csv`);
-  }
+  return downloadTable(data, {
+    filename,
+    fileFormat,
+    sheet: 'Rapportini',
+    widths: [36, 12, 8, 20, 20, 25, 30, 15, 8, 15, 25, 10, 15, 15, 15, 20, 50, 30, 30, 18],
+  });
 }
 
 // Export statistiche clienti
-export function exportStatistiche(statistiche: any[], options: ExportOptions) {
+export interface StatisticheExportRow {
+  cliente: {
+    nome: string;
+    cognome: string;
+    ragioneSociale?: string | null;
+    citta?: string | null;
+    telefono?: string | null;
+    email?: string | null;
+  };
+  statistiche: {
+    totale: number;
+    pellet: number;
+    legno: number;
+    primoIntervento?: string | null;
+    ultimoIntervento?: string | null;
+    tipiIntervento: Record<string, number>;
+  };
+}
+
+export function exportStatistiche(statistiche: StatisticheExportRow[], options: ExportOptions) {
   const { filename = `statistiche_${format(new Date(), 'yyyy-MM-dd')}`, format: fileFormat } = options;
   // Prepara i dati per l'export
   const data = statistiche.map((s) => ({
@@ -103,37 +138,12 @@ export function exportStatistiche(statistiche: any[], options: ExportOptions) {
       .join(', '),
   }));
 
-  // Crea workbook
-  const ws = XLSX.utils.json_to_sheet(data);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Statistiche');
-
-  // Imposta larghezza colonne
-  const colWidths = [
-    { wch: 25 }, // Cliente
-    { wch: 25 }, // Ragione Sociale
-    { wch: 15 }, // Città
-    { wch: 15 }, // Telefono
-    { wch: 25 }, // Email
-    { wch: 15 }, // Totale
-    { wch: 12 }, // Pellet
-    { wch: 12 }, // Legno
-    { wch: 15 }, // Primo Intervento
-    { wch: 15 }, // Ultimo Intervento
-    { wch: 50 }, // Tipi Intervento
-  ];
-  ws['!cols'] = colWidths;
-
-  // Export
-  if (fileFormat === 'xlsx') {
-    const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    saveAs(blob, `${filename}.xlsx`);
-  } else {
-    const csvContent = XLSX.utils.sheet_to_csv(ws);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
-    saveAs(blob, `${filename}.csv`);
-  }
+  return downloadTable(data, {
+    filename,
+    fileFormat,
+    sheet: 'Statistiche',
+    widths: [25, 25, 15, 15, 25, 15, 12, 12, 15, 15, 50],
+  });
 }
 
 // Export anagrafica clienti admin
@@ -189,24 +199,10 @@ export function exportClientiAdmin(clienti: Array<{
       .join(', '),
   }));
 
-  const ws = XLSX.utils.json_to_sheet(data);
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'Clienti');
-
-  ws['!cols'] = [
-    { wch: 25 }, { wch: 25 }, { wch: 30 }, { wch: 15 }, { wch: 8 },
-    { wch: 8 }, { wch: 15 }, { wch: 25 }, { wch: 15 }, { wch: 18 },
-    { wch: 15 }, { wch: 12 }, { wch: 12 }, { wch: 15 }, { wch: 15 },
-    { wch: 35 }, { wch: 50 },
-  ];
-
-  if (fileFormat === 'xlsx') {
-    const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    saveAs(blob, `${filename}.xlsx`);
-  } else {
-    const csvContent = XLSX.utils.sheet_to_csv(ws);
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8' });
-    saveAs(blob, `${filename}.csv`);
-  }
+  return downloadTable(data, {
+    filename,
+    fileFormat,
+    sheet: 'Clienti',
+    widths: [25, 25, 30, 15, 8, 8, 15, 25, 15, 18, 15, 12, 12, 15, 15, 35, 50],
+  });
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { fetchWithAuth, parseResponseBody } from '@/lib/api-helpers';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -47,6 +47,13 @@ function emptyRiga(): PreventivoRiga {
   return { descrizione: '', quantita: 1, prezzoUnitario: 0, tipo: 'materiale' };
 }
 
+async function fetchPreventivi(): Promise<Preventivo[]> {
+  const res = await fetchWithAuth('/api/moduli/preventivi');
+  const data = await parseResponseBody<{ data?: Preventivo[]; error?: string }>(res);
+  if (!res.ok) throw new Error(data?.error || 'Errore');
+  return data?.data ?? [];
+}
+
 export default function PreventiviPanel() {
   const [preventivi, setPreventivi] = useState<Preventivo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -68,36 +75,41 @@ export default function PreventiviPanel() {
   const [note, setNote] = useState('');
   const [righe, setRighe] = useState<PreventivoRiga[]>([emptyRiga()]);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await fetchWithAuth('/api/moduli/preventivi');
-      const data = await parseResponseBody<{ data?: Preventivo[]; error?: string }>(res);
-      if (!res.ok) throw new Error(data?.error || 'Errore');
-      setPreventivi(data?.data ?? []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchPreventivi()
+        .then((list) => {
+          setPreventivi(list);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reload = () => {
+    setLoading(true);
+    setError(null);
+    void load();
+  };
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
+  // Suggerimenti cliente: visibili solo mentre si cerca e nessun cliente è scelto
+  const showClientiSuggestions = clienteSearch.length >= 2 && !clienteId;
+
   useEffect(() => {
-    if (clienteSearch.length < 2 || clienteId) {
-      setClienti([]);
-      return;
-    }
+    if (!showClientiSuggestions) return;
     const t = setTimeout(async () => {
       const res = await fetch(`/api/clienti/search?q=${encodeURIComponent(clienteSearch)}`);
       if (res.ok) setClienti(await res.json());
     }, 300);
     return () => clearTimeout(t);
-  }, [clienteSearch, clienteId]);
+  }, [clienteSearch, showClientiSuggestions]);
 
   const totale = useMemo(
     () => righe.reduce((sum, r) => sum + (r.quantita || 0) * (r.prezzoUnitario || 0), 0),
@@ -236,7 +248,7 @@ export default function PreventiviPanel() {
   };
 
   if (loading) return <PageLoader />;
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (error) return <ErrorBanner message={error} onRetry={reload} />;
 
   if (view === 'form') {
     return (
@@ -288,7 +300,7 @@ export default function PreventiviPanel() {
                     }}
                     placeholder="Cerca o scrivi un nome..."
                   />
-                  {clienti.length > 0 && (
+                  {showClientiSuggestions && clienti.length > 0 && (
                     <ul className="rounded-md border">
                       {clienti.map((c) => (
                         <li key={c.id}>

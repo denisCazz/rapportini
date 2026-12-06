@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -85,7 +86,7 @@ export async function PATCH(
     return NextResponse.json({ data: mapInterventoPianificato(updated) });
   } catch (error: unknown) {
     console.error('Error updating pianificazione:', error);
-    const message = error instanceof Error ? error.message : 'Errore nell\'aggiornamento';
+    const message = getSafeErrorMessage(error, 'Errore nell\'aggiornamento');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -114,7 +115,7 @@ export async function DELETE(
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error('Error deleting pianificazione:', error);
-    const message = error instanceof Error ? error.message : 'Errore nell\'eliminazione';
+    const message = getSafeErrorMessage(error, 'Errore nell\'eliminazione');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

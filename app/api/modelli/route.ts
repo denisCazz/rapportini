@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest } from '@/lib/api-auth';
 import { modelloCreateBodySchema } from '@/lib/validation';
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(modelli);
   } catch (error: unknown) {
     console.error('Error fetching modelli:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero dei modelli';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero dei modelli');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -65,7 +66,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error: unknown) {
     console.error('Error creating modello:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella creazione del modello';
+    const message = getSafeErrorMessage(error, 'Errore nella creazione del modello');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import SidebarLayout from '@/components/SidebarLayout';
 import SignaturePad from '@/components/SignaturePad';
 import { auth } from '@/lib/auth';
+import { useAuthGuard } from '@/lib/use-auth-guard';
 import { useSettings } from '@/lib/useSettings';
 import { api } from '@/lib/api';
 import { OPERATOR_QUALIFICHE } from '@/lib/operator-qualifiche';
@@ -23,8 +24,8 @@ interface ProfileForm {
 
 export default function UtentePage() {
   const router = useRouter();
-  const { settings } = useSettings();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const isAuthenticated = useAuthGuard();
+  const { settings } = useSettings(isAuthenticated);
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [savingProfile, setSavingProfile] = useState(false);
   const [exportingData, setExportingData] = useState(false);
@@ -66,43 +67,35 @@ export default function UtentePage() {
     firma: profile.firma || '',
   }), []);
 
-  const loadProfile = useCallback(async () => {
-    if (!userId) return;
-
+  const loadProfile = useCallback(() => {
     const currentUser = auth.getUser();
-    if (!currentUser) return;
+    if (!userId || !currentUser) return Promise.resolve();
 
-    try {
-      setLoadingProfile(true);
-      const profile = await api.getUserProfile(userId);
-      setFormData(applyProfileToForm(profile));
-      auth.updateUser({
-        ...currentUser,
-        nome: profile.nome,
-        cognome: profile.cognome,
-        email: profile.email || undefined,
-        telefono: profile.telefono || undefined,
-        qualifica: profile.qualifica || undefined,
-        firma: profile.firma || undefined,
-      });
-    } catch (error: unknown) {
-      setFormData(applyProfileToForm(currentUser));
-      const message = error instanceof Error ? error.message : 'Errore nel caricamento del profilo';
-      toast.error(`${message}. Mostro i dati salvati in locale.`);
-    } finally {
-      setLoadingProfile(false);
-    }
+    return api
+      .getUserProfile(userId)
+      .then((profile) => {
+        setFormData(applyProfileToForm(profile));
+        auth.updateUser({
+          ...currentUser,
+          nome: profile.nome,
+          cognome: profile.cognome,
+          email: profile.email || undefined,
+          telefono: profile.telefono || undefined,
+          qualifica: profile.qualifica || undefined,
+          firma: profile.firma || undefined,
+        });
+      })
+      .catch((error: unknown) => {
+        setFormData(applyProfileToForm(currentUser));
+        const message = error instanceof Error ? error.message : 'Errore nel caricamento del profilo';
+        toast.error(`${message}. Mostro i dati salvati in locale.`);
+      })
+      .finally(() => setLoadingProfile(false));
   }, [userId, applyProfileToForm]);
 
   useEffect(() => {
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-
-    setIsAuthenticated(true);
-    void loadProfile();
-  }, [router, loadProfile]);
+    if (isAuthenticated) void loadProfile();
+  }, [isAuthenticated, loadProfile]);
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();

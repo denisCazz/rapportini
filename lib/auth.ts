@@ -120,8 +120,8 @@ export const auth = {
       }
 
       return { success: false, error: 'Errore durante il login' };
-    } catch (error: any) {
-      return { success: false, error: error.message || 'Errore di connessione' };
+    } catch (error: unknown) {
+      return { success: false, error: error instanceof Error && error.message ? error.message : 'Errore di connessione' };
     }
   },
 

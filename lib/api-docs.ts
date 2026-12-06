@@ -25,7 +25,6 @@ export const openApiSpec = {
     { name: 'Clienti', description: 'Gestione clienti' },
     { name: 'Catalogo', description: 'Marche, modelli e materiali' },
     { name: 'Statistics', description: 'Statistiche e report' },
-    { name: 'Email', description: 'Invio notifiche email' },
   ],
   paths: {
     '/auth/login': {
@@ -273,34 +272,6 @@ export const openApiSpec = {
             },
           },
           '403': { description: 'Non autorizzato' },
-        },
-        security: [{ bearerAuth: [] }],
-      },
-    },
-    '/email/send': {
-      post: {
-        tags: ['Email'],
-        summary: 'Invia email conferma',
-        description: 'Invia email di conferma intervento al cliente',
-        requestBody: {
-          required: true,
-          content: {
-            'application/json': {
-              schema: {
-                type: 'object',
-                required: ['rapportino'],
-                properties: {
-                  rapportino: { $ref: '#/components/schemas/Rapportino' },
-                  aziendaNome: { type: 'string' },
-                },
-              },
-            },
-          },
-        },
-        responses: {
-          '200': { description: 'Email inviata' },
-          '400': { description: 'Email cliente non disponibile' },
-          '500': { description: 'Errore invio email' },
         },
         security: [{ bearerAuth: [] }],
       },

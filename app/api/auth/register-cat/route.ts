@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { registerCatSchema, validateRequest } from '@/lib/validation';
@@ -142,7 +143,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('Error during CAT registration:', error);
-    const message = error instanceof Error ? error.message : 'Errore durante la registrazione CAT';
+    const message = getSafeErrorMessage(error, 'Errore durante la registrazione CAT');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

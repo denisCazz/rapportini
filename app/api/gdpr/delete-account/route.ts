@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
+import { invalidateSessionUser } from '@/lib/session-user';
 import { prisma } from '@/lib/db';
 import { getUserIdFromRequest, getOrgIdFromRequest } from '@/lib/api-auth';
 import { writeAuditLog } from '@/lib/audit-log';
@@ -79,6 +81,7 @@ export async function DELETE(request: NextRequest) {
         updated_at: new Date(),
       },
     });
+    invalidateSessionUser(userId);
 
     void writeAuditLog({
       org_id: orgId,
@@ -95,7 +98,7 @@ export async function DELETE(request: NextRequest) {
   } catch (error: unknown) {
     console.error('GDPR delete account error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Errore nella cancellazione' },
+      { error: getSafeErrorMessage(error, 'Errore nella cancellazione') },
       { status: 500 }
     );
   }

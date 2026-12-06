@@ -1,17 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { auth } from '@/lib/auth';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useStoredSettings } from '@/lib/use-stored-settings';
 import { fetchWithAuth, parseResponseBody } from '@/lib/api-helpers';
 import SidebarLayout from '@/components/SidebarLayout';
 import PageLoader from '@/components/ui/PageLoader';
 import ErrorBanner from '@/components/ui/ErrorBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { AziendaSettings } from '@/types';
 
 interface CatRow {
   org_id: string;
@@ -47,9 +47,19 @@ function statoBadgeClass(stato: CatRow['stato']): string {
   return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-300';
 }
 
+async function fetchCats(): Promise<{ cats: CatRow[]; pendingCount: number }> {
+  const response = await fetchWithAuth('/api/admin/cats');
+  const data = await parseResponseBody<CatsResponse>(response);
+  if (!response.ok) {
+    throw new Error(data?.error || 'Errore nel caricamento');
+  }
+  return { cats: data?.data || [], pendingCount: data?.meta?.in_attesa ?? 0 };
+}
+
 export default function AdminCatsPage() {
   const router = useRouter();
-  const [settings, setSettings] = useState<AziendaSettings>({});
+  const authorized = useAuthGuard('platformAdmin');
+  const settings = useStoredSettings();
   const [cats, setCats] = useState<CatRow[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -64,40 +74,31 @@ export default function AdminCatsPage() {
     codice_destinatario_sdi: '',
   });
   const [savingEdit, setSavingEdit] = useState(false);
-  const hasLoadedRef = useRef(false);
+  // setState solo nei callback della promise: niente aggiornamenti sincroni nell'effect
+  const loadData = useCallback(
+    () =>
+      fetchCats()
+        .then((result) => {
+          setCats(result.cats);
+          setPendingCount(result.pendingCount);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reloadData = () => {
+    setLoading(true);
+    setError(null);
+    void loadData();
+  };
 
   useEffect(() => {
-    if (hasLoadedRef.current) return;
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    if (!auth.isPlatformAdmin()) {
-      router.push('/');
-      return;
-    }
-    hasLoadedRef.current = true;
-    setSettings(storage.getSettings());
-    loadData();
-  }, [router]);
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await fetchWithAuth('/api/admin/cats');
-      const data = await parseResponseBody<CatsResponse>(response);
-      if (!response.ok) {
-        throw new Error(data?.error || 'Errore nel caricamento');
-      }
-      setCats(data?.data || []);
-      setPendingCount(data?.meta?.in_attesa ?? 0);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (authorized) void loadData();
+  }, [authorized, loadData]);
 
   const openEditModal = (cat: CatRow) => {
     setEditingCat(cat);
@@ -239,7 +240,7 @@ export default function AdminCatsPage() {
       {loading ? (
         <PageLoader />
       ) : error ? (
-        <ErrorBanner message={error} onRetry={loadData} />
+        <ErrorBanner message={error} onRetry={reloadData} />
       ) : (
         <div className="space-y-6">
           <Card>

@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
+import { escapeHtml } from '@/lib/html-escape';
 import { prisma } from '@/lib/db';
 import { sendEmail } from '@/lib/email';
 import { resolveAuthOrgId } from '@/lib/api-auth';
@@ -92,8 +94,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Errore nella richiesta di reset' }, { status: 500 });
     }
 
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || request.nextUrl.origin;
-    const resetUrl = `${baseUrl}/reset-password?token=${token}`;
+    // In produzione il link deve puntare a un dominio configurato, mai all'header Host
+    // (che il client può falsificare per rubare il token di reset).
+    const configuredBaseUrl = (process.env.NEXT_PUBLIC_APP_URL || '').trim().replace(/\/+$/, '');
+    if (!configuredBaseUrl && process.env.NODE_ENV === 'production') {
+      console.error('[forgot-password] NEXT_PUBLIC_APP_URL non configurato');
+      return NextResponse.json({ error: 'Configurazione server incompleta' }, { status: 503 });
+    }
+    const baseUrl = configuredBaseUrl || request.nextUrl.origin;
+    const resetUrl = `${baseUrl}/reset-password?token=${encodeURIComponent(token)}`;
 
     const sent = await sendEmail({
       to: userEmail,
@@ -101,12 +110,12 @@ export async function POST(request: NextRequest) {
       html: `
         <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto;">
           <h2>Reimpostazione password</h2>
-          <p>Ciao ${utente.nome || 'Utente'},</p>
+          <p>Ciao ${escapeHtml(utente.nome || 'Utente')},</p>
           <p>Hai richiesto di reimpostare la password per il tuo account Bitora.</p>
           <p>Clicca sul link qui sotto per impostare una nuova password (valido per 1 ora):</p>
-          <p><a href="${resetUrl}" style="display: inline-block; padding: 12px 24px; background: #f97316; color: white; text-decoration: none; border-radius: 8px;">Reimposta password</a></p>
+          <p><a href="${escapeHtml(resetUrl)}" style="display: inline-block; padding: 12px 24px; background: #f97316; color: white; text-decoration: none; border-radius: 8px;">Reimposta password</a></p>
           <p>Se non hai richiesto tu questa operazione, ignora questa email.</p>
-          <p style="color: #666; font-size: 12px;">Link diretto: ${resetUrl}</p>
+          <p style="color: #666; font-size: 12px;">Link diretto: ${escapeHtml(resetUrl)}</p>
         </div>
       `,
     });
@@ -120,7 +129,7 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error('Errore forgot-password:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Errore nella richiesta' },
+      { error: getSafeErrorMessage(error, 'Errore nella richiesta') },
       { status: 500 }
     );
   }

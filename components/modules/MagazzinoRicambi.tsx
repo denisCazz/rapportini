@@ -60,6 +60,16 @@ interface CatalogoProdotto {
   url: string;
 }
 
+async function fetchMagazzino() {
+  const res = await fetchWithAuth('/api/moduli/magazzino');
+  const data = await parseResponseBody<{
+    data?: { items: MagazzinoItem[]; alertCount: number };
+    error?: string;
+  }>(res);
+  if (!res.ok) throw new Error(data?.error || 'Errore');
+  return data?.data;
+}
+
 export default function MagazzinoRicambi() {
   const [items, setItems] = useState<MagazzinoItem[]>([]);
   const [alertCount, setAlertCount] = useState(0);
@@ -77,24 +87,26 @@ export default function MagazzinoRicambi() {
   const [saving, setSaving] = useState(false);
   const [movimentoId, setMovimentoId] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await fetchWithAuth('/api/moduli/magazzino');
-      const data = await parseResponseBody<{
-        data?: { items: MagazzinoItem[]; alertCount: number };
-        error?: string;
-      }>(res);
-      if (!res.ok) throw new Error(data?.error || 'Errore');
-      setItems(data?.data?.items ?? []);
-      setAlertCount(data?.data?.alertCount ?? 0);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchMagazzino()
+        .then((data) => {
+          setItems(data?.items ?? []);
+          setAlertCount(data?.alertCount ?? 0);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reload = () => {
+    setLoading(true);
+    setError(null);
+    void load();
+  };
 
   const loadCatalogo = useCallback(async (query: string) => {
     try {
@@ -118,7 +130,7 @@ export default function MagazzinoRicambi() {
   }, []);
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
   useEffect(() => {
@@ -210,7 +222,7 @@ export default function MagazzinoRicambi() {
   };
 
   if (loading) return <PageLoader />;
-  if (error) return <ErrorBanner message={error} onRetry={load} />;
+  if (error) return <ErrorBanner message={error} onRetry={reload} />;
 
   return (
     <div className="space-y-4">

@@ -1,7 +1,8 @@
 import { Rapportino, AziendaSettings } from '@/types';
 
 const STORAGE_KEY_RAPPORTINI = 'rapportini_stufe';
-const STORAGE_KEY_SETTINGS = 'azienda_settings';
+export const STORAGE_KEY_SETTINGS = 'azienda_settings';
+export const SETTINGS_CHANGE_EVENT = 'azienda-settings-change';
 
 export const storage = {
   // Rapportini
@@ -55,5 +56,7 @@ export const storage = {
   saveSettings: (settings: AziendaSettings): void => {
     if (typeof window === 'undefined') return;
     localStorage.setItem(STORAGE_KEY_SETTINGS, JSON.stringify(settings));
+    // L'evento 'storage' scatta solo nelle altre schede: avvisa anche questa
+    window.dispatchEvent(new Event(SETTINGS_CHANGE_EVENT));
   },
 };

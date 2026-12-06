@@ -1,16 +1,16 @@
 'use client';
 
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
 import { auth } from '@/lib/auth';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useStoredSettings } from '@/lib/use-stored-settings';
 import { fetchWithAuth, parseResponseBody } from '@/lib/api-helpers';
 import SidebarLayout from '@/components/SidebarLayout';
 import PageLoader from '@/components/ui/PageLoader';
 import ErrorBanner from '@/components/ui/ErrorBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AziendaSettings } from '@/types';
 import { ModuleCode } from '@/lib/modules';
 import { formatCatLicensePrice } from '@/lib/cat-pricing';
 
@@ -56,10 +56,25 @@ interface CatModulesResponse {
   error?: string;
 }
 
+async function fetchCatModules() {
+  const response = await fetchWithAuth('/api/cat/modules');
+  const data = await parseResponseBody<CatModulesResponse>(response);
+  if (!response.ok) {
+    throw new Error(data?.error || 'Errore nel caricamento');
+  }
+  return data?.data;
+}
+
+async function fetchInviteUrl(): Promise<string | null> {
+  const response = await fetchWithAuth('/api/cat/invite');
+  const data = await parseResponseBody<{ data?: { invite_url?: string } }>(response);
+  return response.ok ? data?.data?.invite_url ?? null : null;
+}
+
 function CatModuliPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [settings, setSettings] = useState<AziendaSettings>({});
+  const settings = useStoredSettings();
   const [moduli, setModuli] = useState<ModuloCatalogo[]>([]);
   const [tecnici, setTecnici] = useState<TecnicoModuli[]>([]);
   const [pricingLabel, setPricingLabel] = useState('');
@@ -73,42 +88,18 @@ function CatModuliPageContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const hasLoadedRef = useRef(false);
+  const authorized = useAuthGuard('catAdmin');
 
+  // Esito del checkout Stripe (parametro in URL): solo notifiche, nessuno stato
   useEffect(() => {
-    if (hasLoadedRef.current) return;
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    if (!auth.isCatAdmin()) {
-      router.push('/');
-      return;
-    }
-    hasLoadedRef.current = true;
-    setSettings(storage.getSettings());
-    loadData();
-    loadInviteLink();
-
+    if (!authorized) return;
     const checkout = searchParams.get('checkout');
     if (checkout === 'success') {
       toast.success('Pagamento avviato! I moduli saranno attivabili a breve.');
     } else if (checkout === 'cancel') {
       toast.message('Pagamento annullato');
     }
-  }, [router, searchParams]);
-
-  const loadInviteLink = async () => {
-    try {
-      const response = await fetchWithAuth('/api/cat/invite');
-      const data = await parseResponseBody<{ data?: { invite_url?: string } }>(response);
-      if (response.ok && data?.data?.invite_url) {
-        setInviteUrl(data.data.invite_url);
-      }
-    } catch {
-      // non bloccante
-    }
-  };
+  }, [authorized, searchParams]);
 
   const regenerateInviteLink = async () => {
     try {
@@ -136,31 +127,44 @@ function CatModuliPageContent() {
     }
   };
 
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await fetchWithAuth('/api/cat/modules');
-      const data = await parseResponseBody<CatModulesResponse>(response);
-      if (!response.ok) {
-        throw new Error(data?.error || 'Errore nel caricamento');
-      }
-      setModuli(data?.data?.moduli || []);
-      setTecnici(data?.data?.tecnici || []);
-      const count = data?.data?.pricing?.operatorCount ?? 0;
-      const price = data?.data?.pricing?.monthlyPriceEur ?? 0;
-      setPricingLabel(formatCatLicensePrice(count));
-      setOperatorCount(count);
-      setMonthlyPriceEur(price);
-      setSubscriptionActive(Boolean(data?.data?.subscription?.active));
-      setSubscriptionStatus(data?.data?.subscription?.status ?? null);
-      setStripeEnabled(Boolean(data?.data?.stripeEnabled));
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
+  const loadData = useCallback(
+    () =>
+      fetchCatModules()
+        .then((data) => {
+          const count = data?.pricing?.operatorCount ?? 0;
+          setModuli(data?.moduli || []);
+          setTecnici(data?.tecnici || []);
+          setPricingLabel(formatCatLicensePrice(count));
+          setOperatorCount(count);
+          setMonthlyPriceEur(data?.pricing?.monthlyPriceEur ?? 0);
+          setSubscriptionActive(Boolean(data?.subscription?.active));
+          setSubscriptionStatus(data?.subscription?.status ?? null);
+          setStripeEnabled(Boolean(data?.stripeEnabled));
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reloadData = () => {
+    setLoading(true);
+    setError(null);
+    void loadData();
   };
+
+  useEffect(() => {
+    if (!authorized) return;
+    void loadData();
+    // Link invito: non bloccante
+    fetchInviteUrl()
+      .then((url) => {
+        if (url) setInviteUrl(url);
+      })
+      .catch(() => {});
+  }, [authorized, loadData]);
 
   const handleToggle = async (utenteId: string, moduleCode: ModuleCode, attivo: boolean) => {
     const key = `${utenteId}:${moduleCode}`;
@@ -239,7 +243,7 @@ function CatModuliPageContent() {
       {loading ? (
         <PageLoader />
       ) : error ? (
-        <ErrorBanner message={error} onRetry={loadData} />
+        <ErrorBanner message={error} onRetry={reloadData} />
       ) : (
         <div className="space-y-6">
           <Card>

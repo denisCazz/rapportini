@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { verifyToken, createTokenPair } from '@/lib/jwt';
 import { prisma } from '@/lib/db';
 import { resolveAuthOrgId } from '@/lib/api-auth';
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error: unknown) {
     console.error('Error during token refresh:', error);
-    const message = error instanceof Error ? error.message : 'Errore durante il refresh del token';
+    const message = getSafeErrorMessage(error, 'Errore durante il refresh del token');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

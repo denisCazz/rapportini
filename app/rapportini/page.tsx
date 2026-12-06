@@ -1,14 +1,15 @@
 ﻿'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { Plus } from 'lucide-react';
-import { Rapportino, AziendaSettings } from '@/types';
+import { Rapportino } from '@/types';
 import { auth } from '@/lib/auth';
 import { api, RapportiniFilters as ApiFilters } from '@/lib/api';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useSettings } from '@/lib/useSettings';
 import SidebarLayout from '@/components/SidebarLayout';
 import RapportiniList from '@/components/RapportiniList';
 import RapportiniFilters, { FilterValues } from '@/components/RapportiniFilters';
@@ -19,49 +20,46 @@ import { cn } from '@/lib/utils';
 export default function RapportiniSearchPage() {
   const router = useRouter();
   const [rapportini, setRapportini] = useState<Rapportino[]>([]);
-  const [settings, setSettings] = useState<AziendaSettings>({});
+  const isAuthenticated = useAuthGuard();
+  const { settings } = useSettings(isAuthenticated);
   const [filters, setFilters] = useState<FilterValues>({});
+  const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const hasLoadedRef = useRef(false);
 
+  // Ricarica a ogni cambio filtri (o reload esplicito); ignora risposte superate
   useEffect(() => {
-    if (hasLoadedRef.current) return;
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    hasLoadedRef.current = true;
-    const loadedSettings = storage.getSettings();
-    setSettings(loadedSettings);
-    api.getSettings().then((s) => setSettings((prev) => ({ ...prev, ...s }))).catch(() => {});
-  }, []);
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    api
+      .getRapportini({ ...filters, limit: 50 } as ApiFilters)
+      .then((data) => {
+        if (cancelled) return;
+        setRapportini(data);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        console.error(err);
+        setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, filters, reloadToken]);
 
-  useEffect(() => {
-    if (hasLoadedRef.current) {
-      loadRapportini(filters);
-    }
-  }, [filters]);
-
-  const loadRapportini = async (f: FilterValues) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const apiFilters: ApiFilters = {
-        ...f,
-        limit: 50,
-      };
-      const data = await api.getRapportini(apiFilters);
-      setRapportini(data);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  const reload = () => {
+    setLoading(true);
+    setError(null);
+    setReloadToken((t) => t + 1);
   };
 
   const handleFilterChange = (newFilters: FilterValues) => {
+    setLoading(true);
+    setError(null);
     setFilters(newFilters);
   };
 
@@ -69,7 +67,7 @@ export default function RapportiniSearchPage() {
     try {
       await api.deleteRapportino(id);
       toast.success('Rapportino eliminato');
-      loadRapportini(filters);
+      reload();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : 'Errore nell\'eliminazione');
     }
@@ -87,7 +85,7 @@ export default function RapportiniSearchPage() {
   const canCreateRapportini = auth.canCreateRapportini();
   const canEditRapportini = canCreateRapportini || auth.isAdmin();
 
-  if (!hasLoadedRef.current && !auth.isAuthenticated()) {
+  if (!isAuthenticated) {
     return null;
   }
 
@@ -123,7 +121,7 @@ export default function RapportiniSearchPage() {
 
       <RapportiniFilters onFilterChange={handleFilterChange} initialFilters={filters} />
 
-      {error && <ErrorBanner message={error} onRetry={() => loadRapportini(filters)} />}
+      {error && <ErrorBanner message={error} onRetry={reload} />}
 
       <RapportiniList
         rapportini={rapportini}

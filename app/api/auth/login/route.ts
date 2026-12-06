@@ -1,4 +1,5 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { createTokenPair } from '@/lib/jwt';
@@ -58,6 +59,20 @@ export async function POST(request: NextRequest) {
     }
 
     const { username, password, partita_iva, ragione_sociale } = validation.data;
+
+    const accountLimit = checkRateLimit(
+      createRateLimitKey('login-account', username.trim().toLowerCase()),
+      RATE_LIMIT_CONFIGS.loginAccount
+    );
+    if (!accountLimit.success) {
+      return NextResponse.json(
+        {
+          error: `Troppi tentativi di login per questo account. Riprova tra ${accountLimit.retryAfter} secondi.`,
+          retryAfter: accountLimit.retryAfter,
+        },
+        { status: 429, headers: { 'Retry-After': String(accountLimit.retryAfter) } }
+      );
+    }
 
     let scopedOrgId: string | null = null;
 
@@ -185,7 +200,7 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error: unknown) {
     console.error('Error during login:', error);
-    const message = error instanceof Error ? error.message : 'Errore durante il login';
+    const message = getSafeErrorMessage(error, 'Errore durante il login');
     if (message.includes('JWT_SECRET')) {
       return NextResponse.json({ error: 'Configurazione server incompleta' }, { status: 503 });
     }

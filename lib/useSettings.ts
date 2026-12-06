@@ -1,46 +1,57 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { auth } from './auth';
 import { api } from './api';
 import { storage } from './storage';
+import { useStoredSettings } from './use-stored-settings';
 import type { AziendaSettings } from '@/types';
 
-export function useSettings() {
-  const [settings, setSettings] = useState<AziendaSettings>(() => storage.getSettings());
+function withoutUndefined(obj: Partial<AziendaSettings>): Partial<AziendaSettings> {
+  return Object.fromEntries(
+    Object.entries(obj).filter(([, value]) => value !== undefined && value !== null)
+  ) as Partial<AziendaSettings>;
+}
 
-  const loadSettings = useCallback(async () => {
-    const local = storage.getSettings();
-    if (!auth.isAuthenticated()) {
-      setSettings(local);
-      return;
-    }
-    try {
-      const apiSettings = await api.getSettings();
-      const merged: AziendaSettings = {
-        ...local,
-        nomeAzienda: apiSettings.nomeAzienda ?? local.nomeAzienda,
-        logo: apiSettings.logo ?? local.logo,
-        indirizzo: apiSettings.indirizzo ?? local.indirizzo,
-        partitaIva: apiSettings.partitaIva ?? local.partitaIva,
-      };
-      setSettings(merged);
-    } catch {
-      setSettings(local);
-    }
-  }, []);
+/**
+ * Impostazioni azienda: localStorage (subito) + server (appena arrivano)
+ * + modifiche locali della pagina. Precedenza in quest'ordine, l'ultimo vince.
+ */
+export function useSettings(enabled = true) {
+  const stored = useStoredSettings();
+  const [remote, setRemote] = useState<Partial<AziendaSettings>>({});
+  const [overrides, setOverrides] = useState<Partial<AziendaSettings>>({});
 
   useEffect(() => {
-    loadSettings();
-  }, [loadSettings]);
+    if (!enabled || !auth.isAuthenticated()) return;
+    let cancelled = false;
+    api
+      .getSettings()
+      .then((apiSettings) => {
+        if (!cancelled) setRemote(withoutUndefined(apiSettings));
+      })
+      .catch(() => {
+        // offline o errore: restano le impostazioni locali
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled]);
 
-  const saveSettings = useCallback((newSettings: Partial<AziendaSettings>) => {
-    const updated = { ...settings, ...newSettings };
-    setSettings(updated);
-    if (newSettings.darkMode !== undefined) {
-      storage.saveSettings(updated);
-    }
-  }, [settings]);
+  const settings = useMemo<AziendaSettings>(
+    () => ({ ...stored, ...remote, ...overrides }),
+    [stored, remote, overrides]
+  );
 
-  return { settings, setSettings: saveSettings, loadSettings };
+  const saveSettings = useCallback(
+    (newSettings: Partial<AziendaSettings>) => {
+      setOverrides((prev) => ({ ...prev, ...newSettings }));
+      if (newSettings.darkMode !== undefined) {
+        storage.saveSettings({ ...settings, ...newSettings });
+      }
+    },
+    [settings]
+  );
+
+  return { settings, setSettings: saveSettings };
 }

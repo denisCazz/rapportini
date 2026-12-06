@@ -5,7 +5,7 @@ import {
   refreshUserStripeSubscriptions,
 } from '@/lib/module-access';
 import { getOrCreateCatStripeCustomer } from '@/lib/cat-subscription';
-import { isCatAdmin, isOrgAdminRole } from '@/lib/roles';
+import { isCatAdmin } from '@/lib/roles';
 import { getAppBaseUrl, getStripe, isStripeConfigured } from '@/lib/stripe';
 import { requireAuthenticatedTenant } from '@/lib/tenant-context';
 

@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Rapportino, AziendaSettings } from '@/types';
+import { Rapportino } from '@/types';
 import { auth } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useHydrated } from '@/lib/use-hydrated';
+import { useSettings } from '@/lib/useSettings';
 import SidebarLayout from '@/components/SidebarLayout';
 import RapportinoForm from '@/components/RapportinoForm';
 import { enqueueRapportino } from '@/lib/offline-queue';
@@ -19,23 +21,15 @@ function NuovoRapportinoContent() {
   const interventoId = searchParams.get('interventoId') ?? undefined;
   const materiale = searchParams.get('materiale') ?? undefined;
   const { refreshPendingCount } = usePWA();
-  const [settings, setSettings] = useState<AziendaSettings>({});
-  const [ready, setReady] = useState(false);
+  const hydrated = useHydrated();
+  const ready = useAuthGuard('creator');
+  const { settings } = useSettings(ready);
 
   useEffect(() => {
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    if (!auth.canCreateRapportini()) {
+    if (hydrated && auth.isAuthenticated() && !auth.canCreateRapportini()) {
       toast.error('Non hai i permessi per creare rapportini');
-      router.push('/');
-      return;
     }
-    setSettings(storage.getSettings());
-    api.getSettings().then((s) => setSettings((prev) => ({ ...prev, ...s }))).catch(() => {});
-    setReady(true);
-  }, [router]);
+  }, [hydrated]);
 
   const saveOffline = async (rapportino: Rapportino, options?: { pendingImages?: File[] }) => {
     await enqueueRapportino(rapportino, {

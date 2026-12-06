@@ -28,6 +28,8 @@ export default function SignaturePad({
   const [isOpen, setIsOpen] = useState(false);
   const [isDrawing, setIsDrawing] = useState(false);
   const [hasStrokes, setHasStrokes] = useState(false);
+  // Copia della lunghezza dello storico per il render (i ref non fanno ri-renderizzare)
+  const [historyLength, setHistoryLength] = useState(0);
 
   const initCanvas = useCallback((img?: string) => {
     const canvas = canvasRef.current;
@@ -70,6 +72,7 @@ export default function SignaturePad({
     document.body.style.overflow = 'hidden';
     draftRef.current = value || '';
     historyRef.current = [];
+    setHistoryLength(historyRef.current.length);
     setHasStrokes(!!value);
     const raf = requestAnimationFrame(() => initCanvas());
     return () => {
@@ -114,6 +117,7 @@ export default function SignaturePad({
     if (canvas.width > 0 && canvas.height > 0) {
       try {
         historyRef.current = [...historyRef.current.slice(-19), canvas.toDataURL('image/png')];
+        setHistoryLength(historyRef.current.length);
       } catch { /* noop */ }
     }
 
@@ -167,6 +171,7 @@ export default function SignaturePad({
   const undo = () => {
     if (historyRef.current.length === 0) return;
     const prev = historyRef.current.pop()!;
+    setHistoryLength(historyRef.current.length);
     draftRef.current = prev;
     initCanvas(prev);
     if (historyRef.current.length === 0 && !value) setHasStrokes(false);
@@ -180,6 +185,7 @@ export default function SignaturePad({
     }
     draftRef.current = '';
     historyRef.current = [];
+    setHistoryLength(historyRef.current.length);
     setHasStrokes(false);
   };
 
@@ -193,6 +199,7 @@ export default function SignaturePad({
   const cancel = () => {
     draftRef.current = '';
     historyRef.current = [];
+    setHistoryLength(historyRef.current.length);
     setIsOpen(false);
   };
 
@@ -200,6 +207,7 @@ export default function SignaturePad({
     onChange('');
     draftRef.current = '';
     historyRef.current = [];
+    setHistoryLength(historyRef.current.length);
   };
 
   return (
@@ -267,7 +275,7 @@ export default function SignaturePad({
             <div className="shrink-0 flex items-center justify-between gap-2 px-4 py-3 border-b border-surface-200 dark:border-surface-700">
               <span className="text-sm font-bold text-surface-800 dark:text-surface-100 truncate">{label}</span>
               <div className="flex items-center gap-1.5 shrink-0">
-                <button type="button" onClick={undo} disabled={historyRef.current.length === 0} className="min-h-9 px-3 text-xs rounded-lg border border-surface-300 dark:border-surface-600 text-surface-600 dark:text-surface-300 disabled:opacity-30 transition-colors flex items-center gap-1">
+                <button type="button" onClick={undo} disabled={historyLength === 0} className="min-h-9 px-3 text-xs rounded-lg border border-surface-300 dark:border-surface-600 text-surface-600 dark:text-surface-300 disabled:opacity-30 transition-colors flex items-center gap-1">
                   <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" /></svg>
                   Annulla
                 </button>

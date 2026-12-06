@@ -1,11 +1,12 @@
 ﻿'use client';
 
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
-import { Rapportino, AziendaSettings } from '@/types';
-import { storage } from '@/lib/storage';
+import { Rapportino } from '@/types';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useSettings } from '@/lib/useSettings';
 import { auth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import RapportiniList from '@/components/RapportiniList';
@@ -28,43 +29,35 @@ export default function Home() {
   const router = useRouter();
   const [rapportini, setRapportini] = useState<Rapportino[]>([]);
   const [summary, setSummary] = useState({ total: 0, pellet: 0, legno: 0 });
-  const [settings, setSettings] = useState<AziendaSettings>({});
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const isAuthenticated = useAuthGuard();
+  const { settings } = useSettings(isAuthenticated);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const hasLoadedRef = useRef(false);
+  const loadRapportini = useCallback(
+    () =>
+      Promise.all([api.getRapportini({ limit: RECENT_LIMIT }), api.getRapportiniSummary()])
+        .then(([data, kpiData]) => {
+          setRapportini(data);
+          setSummary(kpiData);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          console.error('Error loading rapportini:', err);
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento dei rapportini');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reloadRapportini = () => {
+    setLoading(true);
+    setError(null);
+    void loadRapportini();
+  };
 
   useEffect(() => {
-    if (hasLoadedRef.current) return;
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    hasLoadedRef.current = true;
-    setIsAuthenticated(true);
-    loadRapportini();
-    const loadedSettings = storage.getSettings();
-    setSettings(loadedSettings);
-    api.getSettings().then((apiSettings) => setSettings((prev) => ({ ...prev, ...apiSettings }))).catch(() => {});
-  }, []);
-
-  const loadRapportini = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const [data, kpiData] = await Promise.all([
-        api.getRapportini({ limit: RECENT_LIMIT }),
-        api.getRapportiniSummary(),
-      ]);
-      setRapportini(data);
-      setSummary(kpiData);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento dei rapportini');
-      console.error('Error loading rapportini:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (isAuthenticated) void loadRapportini();
+  }, [isAuthenticated, loadRapportini]);
 
   const handleDeleteRapportino = async (id: string) => {
     try {
@@ -125,7 +118,7 @@ export default function Home() {
         onLogout={handleLogout}
         onExportPDF={handleExportPDFs}
       >
-        {error && <ErrorBanner message={error} onRetry={loadRapportini} />}
+        {error && <ErrorBanner message={error} onRetry={reloadRapportini} />}
 
         {loading ? (
           <div className="space-y-6">

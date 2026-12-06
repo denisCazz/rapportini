@@ -50,26 +50,30 @@ export default function NotificheScadenze() {
     nonNotificati: 0,
   });
   const [filtro, setFiltro] = useState('tutti');
-  const [loading, setLoading] = useState(true);
+  // Filtro per cui i dati a schermo sono aggiornati: se diverso da quello scelto, sta caricando
+  const [loadedFiltro, setLoadedFiltro] = useState<string | null>(null);
+  const loading = loadedFiltro !== filtro;
   const [error, setError] = useState<string | null>(null);
   const [marking, setMarking] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await api.getScadenze(filtro);
-      setScadenze(data.scadenze);
-      setRiepilogo(data.riepilogo);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
-  }, [filtro]);
+  const loadData = useCallback(
+    () =>
+      api
+        .getScadenze(filtro)
+        .then((data) => {
+          setScadenze(data.scadenze);
+          setRiepilogo(data.riepilogo);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+        })
+        .finally(() => setLoadedFiltro(filtro)),
+    [filtro]
+  );
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   const handleSegnaNotificato = async (scadenza: ScadenzaManutenzione, inviaEmail = false) => {

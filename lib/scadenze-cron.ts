@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db';
+import { escapeHtml } from '@/lib/html-escape';
 import { sendEmail } from '@/lib/email';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
@@ -45,7 +46,6 @@ export async function runScadenzeEmailReminders(): Promise<{
       continue;
     }
 
-    const dataScadenza = r.prossimo_intervento.toISOString().slice(0, 10);
     const already = await prisma.scadenzeNotificate.findFirst({
       where: {
         rapportino_id: r.id,
@@ -72,10 +72,10 @@ export async function runScadenzeEmailReminders(): Promise<{
         : `Promemoria manutenzione tra ${giorni} giorni — ${r.clienti.nome} ${r.clienti.cognome}`;
 
     const html = `
-      <p>Ciao ${r.utenti.nome},</p>
-      <p>Promemoria: manutenzione programmata per <strong>${r.clienti.nome} ${r.clienti.cognome}</strong>
-      (${r.marca} ${r.modello}) in data <strong>${dataLabel}</strong>.</p>
-      <p>Telefono cliente: ${r.clienti.telefono}</p>
+      <p>Ciao ${escapeHtml(r.utenti.nome)},</p>
+      <p>Promemoria: manutenzione programmata per <strong>${escapeHtml(r.clienti.nome)} ${escapeHtml(r.clienti.cognome)}</strong>
+      (${escapeHtml(r.marca)} ${escapeHtml(r.modello)}) in data <strong>${dataLabel}</strong>.</p>
+      <p>Telefono cliente: ${escapeHtml(r.clienti.telefono)}</p>
     `;
 
     const ok = await sendEmail({ to: destinatario, subject, html, text: subject });

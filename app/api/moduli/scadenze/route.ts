@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
+import { escapeHtml } from '@/lib/html-escape';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -118,7 +120,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ data: { scadenze, riepilogo } });
   } catch (error: unknown) {
     console.error('Error fetching scadenze:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero scadenze';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero scadenze');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -158,7 +160,7 @@ export async function POST(request: NextRequest) {
       await sendEmail({
         to: emailDestinatario,
         subject: `Promemoria manutenzione — ${rapportino.clienti.nome} ${rapportino.clienti.cognome}`,
-        html: `<p>Promemoria scadenza manutenzione per ${rapportino.clienti.nome} ${rapportino.clienti.cognome} (${rapportino.marca} ${rapportino.modello}) in data ${dataLabel}.</p>`,
+        html: `<p>Promemoria scadenza manutenzione per ${escapeHtml(rapportino.clienti.nome)} ${escapeHtml(rapportino.clienti.cognome)} (${escapeHtml(rapportino.marca)} ${escapeHtml(rapportino.modello)}) in data ${escapeHtml(dataLabel)}.</p>`,
       });
     }
 
@@ -188,7 +190,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error('Error marking scadenza:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella notifica';
+    const message = getSafeErrorMessage(error, 'Errore nella notifica');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

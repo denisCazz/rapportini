@@ -34,6 +34,25 @@ interface PreventivoLite {
   totale: number;
 }
 
+async function fetchReportData(): Promise<{
+  rapportini: Rapportino[];
+  invii: Invio[];
+  preventivi: PreventivoLite[] | null;
+}> {
+  const [rapportini, invRes, prevRes] = await Promise.all([
+    api.getRapportini({ limit: 20 }),
+    fetchWithAuth('/api/moduli/report-cliente'),
+    fetchWithAuth('/api/moduli/preventivi').catch(() => null),
+  ]);
+  const invData = await parseResponseBody<{ data?: Invio[] }>(invRes);
+  let preventivi: PreventivoLite[] | null = null;
+  if (prevRes && prevRes.ok) {
+    const prevData = await parseResponseBody<{ data?: PreventivoLite[] }>(prevRes);
+    preventivi = prevData?.data ?? [];
+  }
+  return { rapportini, invii: invData?.data ?? [], preventivi };
+}
+
 export default function ReportClientePanel() {
   const [tipo, setTipo] = useState<TipoDoc>('rapportino');
   const [rapportini, setRapportini] = useState<Rapportino[]>([]);
@@ -45,47 +64,44 @@ export default function ReportClientePanel() {
   const [email, setEmail] = useState('');
   const [sending, setSending] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [rapps, invRes, prevRes] = await Promise.all([
-        api.getRapportini({ limit: 20 }),
-        fetchWithAuth('/api/moduli/report-cliente'),
-        fetchWithAuth('/api/moduli/preventivi').catch(() => null),
-      ]);
-      setRapportini(rapps);
-      const invData = await parseResponseBody<{ data?: Invio[] }>(invRes);
-      setInvii(invData?.data ?? []);
-      if (prevRes && prevRes.ok) {
-        const prevData = await parseResponseBody<{ data?: PreventivoLite[] }>(prevRes);
-        setPreventivi(prevData?.data ?? []);
-        setPreventiviAvailable(true);
-      }
-    } catch {
-      toast.error('Errore caricamento');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const load = useCallback(
+    () =>
+      fetchReportData()
+        .then((result) => {
+          setRapportini(result.rapportini);
+          setInvii(result.invii);
+          if (result.preventivi) {
+            setPreventivi(result.preventivi);
+            setPreventiviAvailable(true);
+          }
+        })
+        .catch(() => {
+          toast.error('Errore caricamento');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
-    load();
+    void load();
   }, [load]);
 
-  useEffect(() => {
+  // Cambio tipo documento: azzera selezione ed email
+  const changeTipo = (next: TipoDoc) => {
+    setTipo(next);
     setSelectedId('');
     setEmail('');
-  }, [tipo]);
+  };
 
-  useEffect(() => {
-    if (tipo === 'rapportino') {
-      const r = rapportini.find((x) => x.id === selectedId);
-      if (r?.cliente.email) setEmail(r.cliente.email);
-    } else {
-      const p = preventivi.find((x) => x.id === selectedId);
-      if (p?.clienteEmail) setEmail(p.clienteEmail);
-    }
-  }, [selectedId, tipo, rapportini, preventivi]);
+  // Selezione documento: precompila l'email del cliente se disponibile
+  const selectDocumento = (id: string) => {
+    setSelectedId(id);
+    const clienteEmail =
+      tipo === 'rapportino'
+        ? rapportini.find((x) => x.id === id)?.cliente.email
+        : preventivi.find((x) => x.id === id)?.clienteEmail;
+    if (clienteEmail) setEmail(clienteEmail);
+  };
 
   const handleSend = async () => {
     if (!selectedId) {
@@ -135,7 +151,7 @@ export default function ReportClientePanel() {
                 variant={tipo === 'rapportino' ? 'default' : 'outline'}
                 size="sm"
                 className="flex-1 gap-1"
-                onClick={() => setTipo('rapportino')}
+                onClick={() => changeTipo('rapportino')}
               >
                 <FileText className="h-4 w-4" aria-hidden />
                 Rapportino
@@ -145,7 +161,7 @@ export default function ReportClientePanel() {
                 variant={tipo === 'preventivo' ? 'default' : 'outline'}
                 size="sm"
                 className="flex-1 gap-1"
-                onClick={() => setTipo('preventivo')}
+                onClick={() => changeTipo('preventivo')}
                 disabled={!preventiviAvailable}
               >
                 <FileText className="h-4 w-4" aria-hidden />
@@ -164,7 +180,7 @@ export default function ReportClientePanel() {
             <select
               className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
               value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
+              onChange={(e) => selectDocumento(e.target.value)}
             >
               <option value="">Seleziona...</option>
               {tipo === 'rapportino'

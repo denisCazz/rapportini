@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
+import { invalidateSessionUser } from '@/lib/session-user';
 import { prisma } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { writeAuditLog } from '@/lib/audit-log';
@@ -52,6 +54,7 @@ export async function POST(request: NextRequest) {
         data: { used_at: new Date() },
       }),
     ]);
+    invalidateSessionUser(resetRow.user_id);
 
     void writeAuditLog({
       org_id: userRow?.org_id || 'default',
@@ -67,7 +70,7 @@ export async function POST(request: NextRequest) {
   } catch (error: unknown) {
     console.error('reset-password:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Errore nel reset' },
+      { error: getSafeErrorMessage(error, 'Errore nel reset') },
       { status: 500 }
     );
   }

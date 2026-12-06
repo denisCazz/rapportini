@@ -28,8 +28,8 @@ npm install
 2. **Configura ambiente** — copia `.env.example` in `.env` e compila:
 
 ```env
-POSTGRES_HOST=212.227.193.249
-POSTGRES_PORT=60001
+POSTGRES_HOST=db.example.com
+POSTGRES_PORT=5432
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=your_password
 POSTGRES_DB=rapportini_eva
@@ -86,7 +86,7 @@ Primo admin: configurare `SEED_ADMIN_USERNAME` e `SEED_ADMIN_PASSWORD` in `.env`
 
 ## Docker
 
-**DB esterno** (es. 212.227.193.249): imposta `POSTGRES_*` in `.env` e avvia solo app:
+**DB esterno** (es. `db.example.com`): imposta `POSTGRES_*` in `.env` e avvia solo app:
 
 ```bash
 docker compose up app caddy

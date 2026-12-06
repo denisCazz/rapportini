@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest } from '@/lib/api-auth';
 
@@ -31,7 +32,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(materiali);
   } catch (error: unknown) {
     console.error('Error fetching materiali:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero dei materiali';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero dei materiali');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -86,7 +87,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error: unknown) {
     console.error('Error creating materiale:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella creazione del materiale';
+    const message = getSafeErrorMessage(error, 'Errore nella creazione del materiale');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

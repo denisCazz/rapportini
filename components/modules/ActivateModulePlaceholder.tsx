@@ -27,7 +27,6 @@ export default function ActivateModulePlaceholder({
   modulo,
   stripeEnabled = true,
   isCatAdmin = false,
-  onActivated,
 }: ActivateModulePlaceholderProps) {
   const [loading, setLoading] = useState<'module' | 'bundle' | null>(null);
   const estimate = getModuleEarningsEstimate(modulo.code);

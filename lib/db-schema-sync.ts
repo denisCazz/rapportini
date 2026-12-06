@@ -62,6 +62,8 @@ const SCHEMA_PATCHES: string[] = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_utente_moduli_org_id ON utente_moduli(org_id)`,
   `CREATE INDEX IF NOT EXISTS idx_utente_moduli_utente_id ON utente_moduli(utente_id)`,
+  // Su DB creati con `prisma db push` l'id non ha default lato DB (@default(uuid()) è solo client)
+  `ALTER TABLE IF EXISTS moduli ALTER COLUMN id SET DEFAULT gen_random_uuid()`,
   `INSERT INTO moduli (code, nome, descrizione) VALUES
     ('pianificazione_interventi', 'Pianificazione interventi', 'Calendario e pianificazione degli interventi tecnici'),
     ('assegnazione_lavori', 'Assegnazione lavori ai tecnici', 'Assegna e gestisci i lavori per ogni tecnico'),

@@ -1,6 +1,8 @@
 ﻿'use client';
 
 import { useEffect, useState } from 'react';
+import { useStoredSettings } from '@/lib/use-stored-settings';
+import { useHydrated } from '@/lib/use-hydrated';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AziendaSettings } from '@/types';
@@ -78,32 +80,32 @@ const sectionLabelClass =
 export default function SidebarLayout({
   settings,
   pageTitle,
-  pageSubtitle,
   children,
   onLogout,
   onExportPDF,
   topActions,
 }: SidebarLayoutProps) {
   const pathname = usePathname();
-  const user = auth.getUser();
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  // Sessione e ruoli si leggono da localStorage solo dopo l'hydration (sul server non esistono)
+  const hydrated = useHydrated();
+  const user = hydrated ? auth.getUser() : null;
+  const isAdmin = hydrated && auth.isAdmin();
+  const isPlatformAdmin = hydrated && auth.isPlatformAdmin();
+  const isCatAdmin = hydrated && auth.isCatAdmin();
+  const canManageModules = hydrated && auth.canManageModulesAdmin();
+  const canCreateRapportini = hydrated && auth.canCreateRapportini();
+  // Il menu mobile è aperto solo sulla pagina dove l'utente l'ha aperto
+  const [mobileOpenPath, setMobileOpenPath] = useState<string | null>(null);
+  const mobileOpen = mobileOpenPath !== null && mobileOpenPath === pathname;
+  const setMobileOpen = (open: boolean) => setMobileOpenPath(open ? pathname : null);
+  // Tema letto da localStorage (si aggiorna da solo quando cambia)
+  const darkMode = Boolean(useStoredSettings().darkMode);
 
   const isActive = (path: string) => pathname === path;
 
   useEffect(() => {
-    const isDark = storage.getSettings().darkMode || false;
-    setDarkMode(isDark);
-    if (isDark) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-  }, []);
-
-  useEffect(() => {
-    setMobileOpen(false);
-  }, [pathname]);
+    document.documentElement.classList.toggle('dark', darkMode);
+  }, [darkMode]);
 
   useEffect(() => {
     if (mobileOpen) {
@@ -119,14 +121,6 @@ export default function SidebarLayout({
 
   const toggleDarkMode = () => {
     const newDarkMode = !darkMode;
-    setDarkMode(newDarkMode);
-
-    if (newDarkMode) {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-
     const currentSettings = storage.getSettings();
     storage.saveSettings({ ...currentSettings, darkMode: newDarkMode });
   };
@@ -153,7 +147,7 @@ export default function SidebarLayout({
     </Link>
   );
 
-  const NavContent = ({ showCloseButton = false }: { showCloseButton?: boolean }) => (
+  const renderNavContent = ({ showCloseButton = false }: { showCloseButton?: boolean } = {}) => (
     <>
       <div className="border-b border-white/30 px-4 py-4 dark:border-white/10">
         <div className="flex items-center justify-between gap-3">
@@ -224,7 +218,7 @@ export default function SidebarLayout({
           </>
         )}
 
-        {auth.isAdmin() && (
+        {isAdmin && (
           <>
             <p className={sectionLabelClass}>Amministrazione</p>
             <NavItem href="/admin" icon={BarChart3} label="Statistiche" active={isActive('/admin')} />
@@ -235,7 +229,7 @@ export default function SidebarLayout({
               label="Utenti"
               active={isActive('/admin/users') || isActive('/admin/gestione-utenti')}
             />
-            {auth.isPlatformAdmin() && (
+            {isPlatformAdmin && (
               <NavItem href="/admin/cats" icon={Contact} label="Gestione CAT" active={isActive('/admin/cats')} />
             )}
             <NavItem
@@ -244,7 +238,7 @@ export default function SidebarLayout({
               label="Impostazioni"
               active={isActive('/admin/impostazioni')}
             />
-            {auth.isCatAdmin() && (
+            {isCatAdmin && (
               <NavItem
                 href="/admin/cat-moduli"
                 icon={Puzzle}
@@ -252,16 +246,16 @@ export default function SidebarLayout({
                 active={isActive('/admin/cat-moduli')}
               />
             )}
-            {auth.canManageModulesAdmin() && (
+            {canManageModules && (
               <NavItem href="/admin/moduli" icon={Puzzle} label="Moduli" active={isActive('/admin/moduli')} />
             )}
           </>
         )}
       </nav>
 
-      {((auth.canCreateRapportini()) || onExportPDF) && (
+      {(canCreateRapportini || onExportPDF) && (
         <div className="space-y-2 border-t border-white/30 px-3 py-3 dark:border-white/10">
-          {auth.canCreateRapportini() && (
+          {canCreateRapportini && (
             <Link
               href="/rapportini/nuovo"
               onClick={() => setMobileOpen(false)}
@@ -319,7 +313,7 @@ export default function SidebarLayout({
   return (
     <div className="app-shell">
       <aside className="glass-panel fixed left-0 top-0 z-20 hidden h-screen w-64 flex-col border-y-0 border-l-0 border-r lg:flex">
-        <NavContent />
+        {renderNavContent()}
       </aside>
 
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
@@ -329,7 +323,7 @@ export default function SidebarLayout({
           className="glass-panel w-[min(88vw,320px)] gap-0 border-y-0 border-l-0 border-r p-0 lg:hidden !bg-[rgba(255,255,255,0.24)] dark:!bg-[rgba(255,255,255,0.05)]"
         >
           <div className="flex h-full max-h-[100dvh] flex-col overflow-y-auto">
-            <NavContent showCloseButton />
+            {renderNavContent({ showCloseButton: true })}
           </div>
         </SheetContent>
       </Sheet>

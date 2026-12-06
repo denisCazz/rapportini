@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 import { registerSchema, validateRequest } from '@/lib/validation';
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ data });
   } catch (error: unknown) {
     console.error('Error fetching users:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero degli utenti';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero degli utenti');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -145,7 +146,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ data: newUser, success: true }, { status: 201 });
   } catch (error: unknown) {
     console.error('Error creating user:', error);
-    const message = error instanceof Error ? error.message : "Errore nella creazione dell'utente";
+    const message = getSafeErrorMessage(error, "Errore nella creazione dell'utente");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

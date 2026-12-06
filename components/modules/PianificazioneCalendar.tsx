@@ -103,7 +103,8 @@ export default function PianificazioneCalendar() {
   const [currentMonth, setCurrentMonth] = useState(() => startOfMonth(new Date()));
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [eventi, setEventi] = useState<EventoCalendario[]>([]);
-  const [loading, setLoading] = useState(true);
+  // Intervallo per cui gli eventi a schermo sono aggiornati: se diverso, sta caricando
+  const [loadedRange, setLoadedRange] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -139,23 +140,27 @@ export default function PianificazioneCalendar() {
     return { inizio: toIsoDate(currentWeek), fine: toIsoDate(weekEnd) };
   }, [viewMode, currentDay, currentMonth, currentWeek, weekEnd]);
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const result = await api.getPianificazione(range.inizio, range.fine);
-      setEventi(result.eventi);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
+  const rangeKey = `${range.inizio}|${range.fine}`;
+  const loading = loadedRange !== rangeKey;
+
+  const loadData = useCallback(() => {
+    const key = `${range.inizio}|${range.fine}`;
+    return api
+      .getPianificazione(range.inizio, range.fine)
+      .then((result) => {
+        setEventi(result.eventi);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+      })
+      .finally(() => setLoadedRange(key));
   }, [range.inizio, range.fine]);
 
   const overlapIds = useMemo(() => detectOverlaps(eventi), [eventi]);
 
   useEffect(() => {
-    loadData();
+    void loadData();
   }, [loadData]);
 
   useEffect(() => {
@@ -163,10 +168,7 @@ export default function PianificazioneCalendar() {
   }, []);
 
   useEffect(() => {
-    if (clientiSearch.length < 2) {
-      setClientiResults([]);
-      return;
-    }
+    if (clientiSearch.length < 2) return;
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/clienti/search?q=${encodeURIComponent(clientiSearch)}`);
@@ -366,7 +368,7 @@ export default function PianificazioneCalendar() {
                       onChange={(e) => setClientiSearch(e.target.value)}
                       placeholder="Cerca per nome..."
                     />
-                    {clientiResults.length > 0 && (
+                    {clientiSearch.length >= 2 && clientiResults.length > 0 && (
                       <ul className="rounded-md border border-border">
                         {clientiResults.map((c) => (
                           <li key={c.id}>

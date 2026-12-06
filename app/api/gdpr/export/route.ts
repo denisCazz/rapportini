@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { getUserIdFromRequest, getOrgIdFromRequest } from '@/lib/api-auth';
 
@@ -83,7 +84,7 @@ export async function GET(request: NextRequest) {
   } catch (error: unknown) {
     console.error('GDPR export error:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Errore nell'esportazione" },
+      { error: getSafeErrorMessage(error, "Errore nell'esportazione") },
       { status: 500 }
     );
   }

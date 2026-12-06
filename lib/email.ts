@@ -1,114 +1,61 @@
-// Sistema di notifiche email
-// Supporta sia Resend che SMTP generico (Nodemailer)
-// Configura le variabili d'ambiente nel file .env.local
-
 import { Rapportino } from '@/types';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
 import { buildRapportinoImmagineUrl } from '@/lib/rapportino-image-urls';
+import { escapeHtml as e, escapeHtmlMultiline, safeHref } from '@/lib/html-escape';
+import { Resend } from 'resend';
 
-// Configurazione email
-const EMAIL_CONFIG = {
-  from: process.env.EMAIL_FROM || 'noreply@bitora.it',
-  resendApiKey: process.env.RESEND_API_KEY,
-  smtpHost: process.env.SMTP_HOST,
-  smtpPort: parseInt(process.env.SMTP_PORT || '587'),
-  smtpUser: process.env.SMTP_USER,
-  smtpPass: process.env.SMTP_PASS,
-};
+// Invio email tramite Resend (https://resend.com)
+// Variabili: RESEND_API_KEY, EMAIL_FROM (dominio verificato su Resend), EMAIL_REPLY_TO (opzionale)
 
-interface EmailOptions {
+export interface EmailOptions {
   to: string;
   subject: string;
   html: string;
   text?: string;
+  replyTo?: string;
 }
 
-// Invia email usando Resend API
-async function sendWithResend(options: EmailOptions): Promise<boolean> {
-  if (!EMAIL_CONFIG.resendApiKey) {
-    console.warn('RESEND_API_KEY non configurata');
-    return false;
-  }
+let resendClient: Resend | null = null;
 
-  try {
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${EMAIL_CONFIG.resendApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from: EMAIL_CONFIG.from,
-        to: options.to,
-        subject: options.subject,
-        html: options.html,
-        text: options.text,
-      }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      console.error('Errore Resend:', error);
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    console.error('Errore invio email Resend:', error);
-    return false;
-  }
+function getResend(): Resend | null {
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (!apiKey) return null;
+  if (!resendClient) resendClient = new Resend(apiKey);
+  return resendClient;
 }
 
-// Invia email usando SMTP (richiede nodemailer installato)
-async function sendWithSMTP(options: EmailOptions): Promise<boolean> {
-  if (!EMAIL_CONFIG.smtpHost || !EMAIL_CONFIG.smtpUser) {
-    console.warn('Configurazione SMTP incompleta');
+export function isEmailConfigured(): boolean {
+  return Boolean(process.env.RESEND_API_KEY?.trim());
+}
+
+export async function sendEmail(options: EmailOptions): Promise<boolean> {
+  const resend = getResend();
+  if (!resend) {
+    console.warn('[email] RESEND_API_KEY non configurata: email non inviata');
     return false;
   }
 
-  try {
-    // Dynamic import per evitare errori se nodemailer non è installato
-    const nodemailer = await import('nodemailer');
-    
-    const transporter = nodemailer.createTransport({
-      host: EMAIL_CONFIG.smtpHost,
-      port: EMAIL_CONFIG.smtpPort,
-      secure: EMAIL_CONFIG.smtpPort === 465,
-      auth: {
-        user: EMAIL_CONFIG.smtpUser,
-        pass: EMAIL_CONFIG.smtpPass,
-      },
-    });
+  const replyTo = options.replyTo || process.env.EMAIL_REPLY_TO?.trim() || undefined;
 
-    await transporter.sendMail({
-      from: EMAIL_CONFIG.from,
+  try {
+    const { error } = await resend.emails.send({
+      from: process.env.EMAIL_FROM?.trim() || 'Bitora <noreply@bitora.it>',
       to: options.to,
       subject: options.subject,
       html: options.html,
       text: options.text,
+      ...(replyTo ? { replyTo } : {}),
     });
-
+    if (error) {
+      console.error('[email] Errore Resend:', error.name, error.message);
+      return false;
+    }
     return true;
   } catch (error) {
-    console.error('Errore invio email SMTP:', error);
+    console.error('[email] Errore invio Resend:', error);
     return false;
   }
-}
-
-// Funzione principale per inviare email
-export async function sendEmail(options: EmailOptions): Promise<boolean> {
-  // Prova prima con Resend, poi con SMTP
-  if (EMAIL_CONFIG.resendApiKey) {
-    return sendWithResend(options);
-  }
-  
-  if (EMAIL_CONFIG.smtpHost) {
-    return sendWithSMTP(options);
-  }
-
-  console.warn('Nessun servizio email configurato');
-  return false;
 }
 
 // Template email per conferma intervento
@@ -125,14 +72,14 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
 </head>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
   <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 20px; border-radius: 10px 10px 0 0;">
-    <h1 style="color: white; margin: 0; font-size: 24px;">${aziendaNome}</h1>
+    <h1 style="color: white; margin: 0; font-size: 24px;">${e(aziendaNome)}</h1>
     <p style="color: rgba(255,255,255,0.9); margin: 5px 0 0 0;">Conferma Intervento Tecnico</p>
   </div>
   
   <div style="background: #f9fafb; padding: 20px; border: 1px solid #e5e7eb; border-top: none;">
-    <p>Gentile <strong>${rapportino.cliente.nome} ${rapportino.cliente.cognome}</strong>,</p>
+    <p>Gentile <strong>${e(rapportino.cliente.nome)} ${e(rapportino.cliente.cognome)}</strong>,</p>
     
-    <p>Le confermiamo che in data <strong>${dataIntervento}</strong> alle ore <strong>${rapportino.intervento.ora}</strong> è stato effettuato un intervento tecnico presso il Suo indirizzo.</p>
+    <p>Le confermiamo che in data <strong>${dataIntervento}</strong> alle ore <strong>${e(rapportino.intervento.ora)}</strong> è stato effettuato un intervento tecnico presso il Suo indirizzo.</p>
     
     <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
       <h3 style="margin-top: 0; color: #f97316;">Dettagli Intervento</h3>
@@ -143,39 +90,39 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
         </tr>
         <tr>
           <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;"><strong>Marca:</strong></td>
-          <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;">${rapportino.intervento.marca}</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;">${e(rapportino.intervento.marca)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;"><strong>Modello:</strong></td>
-          <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;">${rapportino.intervento.modello}</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;">${e(rapportino.intervento.modello)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;"><strong>Tipo Intervento:</strong></td>
-          <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;">${rapportino.intervento.tipoIntervento}</td>
+          <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;">${e(rapportino.intervento.tipoIntervento)}</td>
         </tr>
         <tr>
           <td style="padding: 8px 0;"><strong>Tecnico:</strong></td>
-          <td style="padding: 8px 0;">${rapportino.operatore.nome} ${rapportino.operatore.cognome}</td>
+          <td style="padding: 8px 0;">${e(rapportino.operatore.nome)} ${e(rapportino.operatore.cognome)}</td>
         </tr>
       </table>
     </div>
     
     <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
       <h3 style="margin-top: 0; color: #f97316;">Descrizione Lavoro</h3>
-      <p style="margin: 0; white-space: pre-line;">${rapportino.intervento.descrizione}</p>
+      <p style="margin: 0; white-space: pre-line;">${escapeHtmlMultiline(rapportino.intervento.descrizione)}</p>
     </div>
     
     ${rapportino.intervento.materialiUtilizzati ? `
     <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
       <h3 style="margin-top: 0; color: #f97316;">Materiali Utilizzati</h3>
-      <p style="margin: 0;">${rapportino.intervento.materialiUtilizzati}</p>
+      <p style="margin: 0;">${escapeHtmlMultiline(rapportino.intervento.materialiUtilizzati)}</p>
     </div>
     ` : ''}
     
     ${rapportino.intervento.note ? `
     <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #fcd34d;">
       <h3 style="margin-top: 0; color: #92400e;">Note</h3>
-      <p style="margin: 0;">${rapportino.intervento.note}</p>
+      <p style="margin: 0;">${escapeHtmlMultiline(rapportino.intervento.note)}</p>
     </div>
     ` : ''}
 
@@ -187,7 +134,7 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
         ${rapportino.immagini.map((img, index) => {
           const label = img.caption?.trim() || `Foto ${index + 1}`;
           const url = img.url || buildRapportinoImmagineUrl(rapportino.id, img.id);
-          return `<li style="margin-bottom: 6px;"><a href="${url}" style="color: #ea580c;">${label}</a></li>`;
+          return `<li style="margin-bottom: 6px;"><a href="${safeHref(url)}" style="color: #ea580c;">${e(label)}</a></li>`;
         }).join('')}
       </ul>
       <p style="margin: 10px 0 0 0; font-size: 12px; color: #6b7280;">I link alle foto richiedono accesso al portale aziendale.</p>
@@ -197,12 +144,12 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
     <p>Per qualsiasi domanda o necessità, non esiti a contattarci.</p>
     
     <p>Cordiali saluti,<br>
-    <strong>${aziendaNome}</strong></p>
+    <strong>${e(aziendaNome)}</strong></p>
   </div>
   
   <div style="background: #374151; color: white; padding: 15px; border-radius: 0 0 10px 10px; text-align: center; font-size: 12px;">
     <p style="margin: 0;">Questa email è stata generata automaticamente dal sistema di gestione rapportini.</p>
-    <p style="margin: 5px 0 0 0;">© ${new Date().getFullYear()} ${aziendaNome} - Tutti i diritti riservati</p>
+    <p style="margin: 5px 0 0 0;">© ${new Date().getFullYear()} ${e(aziendaNome)} - Tutti i diritti riservati</p>
   </div>
 </body>
 </html>

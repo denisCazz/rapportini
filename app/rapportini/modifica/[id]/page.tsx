@@ -3,10 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { toast } from 'sonner';
-import { Rapportino, AziendaSettings } from '@/types';
+import { Rapportino } from '@/types';
 import { auth } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useHydrated } from '@/lib/use-hydrated';
+import { useSettings } from '@/lib/useSettings';
 import SidebarLayout from '@/components/SidebarLayout';
 import RapportinoForm from '@/components/RapportinoForm';
 
@@ -15,36 +17,38 @@ export default function ModificaRapportinoPage() {
   const params = useParams();
   const id = params.id as string;
   const [rapportino, setRapportino] = useState<Rapportino | null>(null);
-  const [settings, setSettings] = useState<AziendaSettings>({});
+  const hydrated = useHydrated();
+  const canEdit = useAuthGuard('editor', '/rapportini');
+  const { settings } = useSettings(canEdit);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    if (!auth.canCreateRapportini() && !auth.isAdmin()) {
+    if (hydrated && auth.isAuthenticated() && !auth.canCreateRapportini() && !auth.isAdmin()) {
       toast.error('Non hai i permessi per modificare rapportini');
-      router.push('/rapportini');
-      return;
     }
-    setSettings(storage.getSettings());
-    api.getSettings().then((s) => setSettings((prev) => ({ ...prev, ...s }))).catch(() => {});
+  }, [hydrated]);
 
-    const load = async () => {
-      try {
-        const data = await api.getRapportino(id);
-        setRapportino(data);
-      } catch (err: unknown) {
+  useEffect(() => {
+    if (!canEdit) return;
+    let cancelled = false;
+    api
+      .getRapportino(id)
+      .then((data) => {
+        if (!cancelled) setRapportino(data);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
         setError(err instanceof Error ? err.message : 'Errore nel caricamento');
         toast.error('Rapportino non trovato');
-      } finally {
-        setLoading(false);
-      }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
     };
-    load();
-  }, [id, router]);
+  }, [canEdit, id]);
 
   const handleSave = async (r: Rapportino, options?: { pendingImages?: File[] }) => {
     try {

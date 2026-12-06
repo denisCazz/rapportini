@@ -7,6 +7,7 @@ import {
   useEffect,
   useCallback,
   useRef,
+  useSyncExternalStore,
   ReactNode,
 } from 'react';
 import { toast } from 'sonner';
@@ -27,6 +28,23 @@ function isStandaloneMode(): boolean {
   if (typeof window === 'undefined') return false;
   if (window.matchMedia('(display-mode: standalone)').matches) return true;
   return (window.navigator as { standalone?: boolean }).standalone === true;
+}
+
+const noopSubscribe = () => () => {};
+
+function subscribeOnline(onChange: () => void): () => void {
+  window.addEventListener('online', onChange);
+  window.addEventListener('offline', onChange);
+  return () => {
+    window.removeEventListener('online', onChange);
+    window.removeEventListener('offline', onChange);
+  };
+}
+
+function subscribeDisplayMode(onChange: () => void): () => void {
+  const query = window.matchMedia('(display-mode: standalone)');
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
 }
 
 interface PWAContextType {
@@ -55,20 +73,23 @@ const PWAContext = createContext<PWAContextType>({
 
 export function PWAProvider({ children }: { children: ReactNode }) {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [isInstalled, setIsInstalled] = useState(false);
-  const [isOnline, setIsOnline] = useState(true);
+  // Stato del browser letto con useSyncExternalStore: niente setState negli effect
+  const isOnline = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
+  const isStandalone = useSyncExternalStore(subscribeDisplayMode, isStandaloneMode, () => false);
+  const isIos = useSyncExternalStore(noopSubscribe, isIosDevice, () => false);
+  const [installedEvent, setInstalledEvent] = useState(false);
+  const isInstalled = isStandalone || installedEvent;
+  const showIosInstallHint = isIos && !isInstalled;
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [showIosInstallHint, setShowIosInstallHint] = useState(false);
 
-  const refreshPendingCount = useCallback(async () => {
-    try {
-      const count = await countPendingRapportini();
-      setPendingSyncCount(count);
-    } catch {
-      setPendingSyncCount(0);
-    }
-  }, []);
+  const refreshPendingCount = useCallback(
+    () =>
+      countPendingRapportini()
+        .then(setPendingSyncCount)
+        .catch(() => setPendingSyncCount(0)),
+    []
+  );
 
   const isSyncingRef = useRef(false);
 
@@ -102,15 +123,12 @@ export function PWAProvider({ children }: { children: ReactNode }) {
   }, [refreshPendingCount]);
 
   const syncNowRef = useRef(syncNow);
-  syncNowRef.current = syncNow;
+  useEffect(() => {
+    syncNowRef.current = syncNow;
+  }, [syncNow]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-
-    const installed = isStandaloneMode();
-    setIsInstalled(installed);
-    setIsOnline(navigator.onLine);
-    setShowIosInstallHint(isIosDevice() && !installed);
 
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
@@ -118,19 +136,13 @@ export function PWAProvider({ children }: { children: ReactNode }) {
     };
 
     const handleAppInstalled = () => {
-      setIsInstalled(true);
+      setInstalledEvent(true);
       setDeferredPrompt(null);
-      setShowIosInstallHint(false);
     };
 
     const handleOnline = () => {
-      setIsOnline(true);
       void syncNowRef.current({ silent: true });
       void registerBackgroundSync();
-    };
-
-    const handleOffline = () => {
-      setIsOnline(false);
     };
 
     const handleServiceWorkerMessage = (event: MessageEvent) => {
@@ -142,7 +154,6 @@ export function PWAProvider({ children }: { children: ReactNode }) {
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
     window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
     navigator.serviceWorker?.addEventListener('message', handleServiceWorkerMessage);
 
     void refreshPendingCount();
@@ -154,7 +165,6 @@ export function PWAProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
       window.removeEventListener('appinstalled', handleAppInstalled);
       window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
       navigator.serviceWorker?.removeEventListener('message', handleServiceWorkerMessage);
     };
   }, [refreshPendingCount]);

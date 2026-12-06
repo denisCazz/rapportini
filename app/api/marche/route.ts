@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest } from '@/lib/api-auth';
 import { catalogNomeBodySchema } from '@/lib/validation';
@@ -16,7 +17,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(marche);
   } catch (error: unknown) {
     console.error('Error fetching marche:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero delle marche';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero delle marche');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -50,7 +51,7 @@ export async function POST(request: NextRequest) {
     }
   } catch (error: unknown) {
     console.error('Error creating marca:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella creazione della marca';
+    const message = getSafeErrorMessage(error, 'Errore nella creazione della marca');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -142,10 +142,10 @@ export async function POST(request: NextRequest) {
         ruolo: newUser.ruolo,
       },
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     console.error('Error during registration:', error);
     return NextResponse.json(
-      { error: error.message || 'Errore durante la registrazione' },
+      { error: 'Errore durante la registrazione' },
       { status: 500 }
     );
   }

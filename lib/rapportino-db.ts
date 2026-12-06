@@ -4,7 +4,16 @@ import type {
   TipologiaInstallazione,
   TipologiaIntervento,
 } from '@/lib/rapportino-constants';
-import { TIPOLOGIA_INTERVENTO_LABELS } from '@/lib/rapportino-constants';
+import {
+  TIPOLOGIA_INSTALLAZIONE_VALUES,
+  TIPOLOGIA_INTERVENTO_LABELS,
+  TIPOLOGIA_INTERVENTO_VALUES,
+} from '@/lib/rapportino-constants';
+
+/** Valore enum valido oppure undefined: i valori storici non più previsti non bloccano la modifica. */
+function pickEnum<T extends string>(value: string | null | undefined, allowed: readonly T[]): T | undefined {
+  return value && (allowed as readonly string[]).includes(value) ? (value as T) : undefined;
+}
 import { parseDateOnly, parseTimeForDb } from '@/lib/time-db';
 
 type RapportinoDbRow = {
@@ -108,7 +117,7 @@ export function mapDbClienteToCliente(clienti: RapportinoDbRow['clienti']): Clie
 }
 
 export function mapDbRowToRapportino(r: RapportinoDbRow): Rapportino {
-  const tipologia = r.tipologia_intervento as TipologiaIntervento | null | undefined;
+  const tipologia = pickEnum<TipologiaIntervento>(r.tipologia_intervento, TIPOLOGIA_INTERVENTO_VALUES);
 
   return {
     id: r.id,
@@ -145,7 +154,7 @@ export function mapDbRowToRapportino(r: RapportinoDbRow): Rapportino {
         controlloParametri: parseSiNoNc(r.controllo_parametri),
       },
       presaVisioneCondizioniGaranzia: r.presa_visione_condizioni_garanzia ?? false,
-      tipologiaInstallazione: (r.tipologia_installazione as TipologiaInstallazione) || undefined,
+      tipologiaInstallazione: pickEnum<TipologiaInstallazione>(r.tipologia_installazione, TIPOLOGIA_INSTALLAZIONE_VALUES),
       noteInstallazione: r.note_installazione || '',
       prossimoIntervento: formatData(r.prossimo_intervento),
       materialiUtilizzati: r.materiali_utilizzati || '',

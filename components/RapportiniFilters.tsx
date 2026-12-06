@@ -35,7 +35,10 @@ interface Marca { id: string; nome: string; }
 export default function RapportiniFilters({ onFilterChange, initialFilters = {} }: RapportiniFiltersProps) {
   const [filters, setFilters] = useState<FilterValues>(initialFilters);
   const [marche, setMarche] = useState<Marca[]>([]);
-  const [modelli, setModelli] = useState<string[]>([]);
+  // Modelli della marca selezionata (scartati se la marca cambia)
+  const [modelliPerMarca, setModelliPerMarca] = useState<{ marca: string; list: string[] } | null>(null);
+  const modelli =
+    filters.marca && modelliPerMarca?.marca === filters.marca ? modelliPerMarca.list : [];
   const [isExpanded, setIsExpanded] = useState(false);
 
   useEffect(() => {
@@ -56,6 +59,7 @@ export default function RapportiniFilters({ onFilterChange, initialFilters = {} 
   useEffect(() => {
     const marcaObj = marche.find((m) => m.nome === filters.marca);
     if (marcaObj) {
+      const marca = marcaObj.nome;
       fetchWithAuth(`/api/modelli?marca_id=${encodeURIComponent(marcaObj.id)}`)
         .then(async (res) => {
           const data = await parseResponseBody<Array<{ nome: string }>>(res);
@@ -64,12 +68,10 @@ export default function RapportiniFilters({ onFilterChange, initialFilters = {} 
             return;
           }
           if (Array.isArray(data)) {
-            setModelli(data.map((m) => m.nome));
+            setModelliPerMarca({ marca, list: data.map((m) => m.nome) });
           }
         })
         .catch(console.error);
-    } else {
-      setModelli([]);
     }
   }, [filters.marca, marche]);
 

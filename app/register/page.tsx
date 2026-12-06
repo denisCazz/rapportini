@@ -12,8 +12,8 @@ import { OPERATOR_QUALIFICHE } from '@/lib/operator-qualifiche';
 function RegisterPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [inviteToken, setInviteToken] = useState('');
-  const [inviteLoading, setInviteLoading] = useState(false);
+  const inviteToken = searchParams.get('invite')?.trim() || '';
+  const [inviteLoading, setInviteLoading] = useState(() => Boolean(inviteToken));
   const [catLabel, setCatLabel] = useState('');
   const [formData, setFormData] = useState({
     partita_iva: '',
@@ -71,13 +71,9 @@ function RegisterPageContent() {
   }, [router]);
 
   useEffect(() => {
-    const token = searchParams.get('invite')?.trim();
-    if (!token) return;
+    if (!inviteToken) return;
 
-    setInviteToken(token);
-    setInviteLoading(true);
-
-    fetch(`/api/public/cat-invite?token=${encodeURIComponent(token)}`)
+    fetch(`/api/public/cat-invite?token=${encodeURIComponent(inviteToken)}`)
       .then(async (res) => {
         const data = await parseResponseBody<{
           data?: { ragione_sociale?: string; partita_iva?: string };
@@ -96,7 +92,7 @@ function RegisterPageContent() {
       })
       .catch(() => setError('Impossibile caricare il link di invito'))
       .finally(() => setInviteLoading(false));
-  }, [searchParams]);
+  }, [inviteToken]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

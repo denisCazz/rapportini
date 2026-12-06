@@ -1,0 +1,78 @@
+/** Tipi e helper condivisi dai moduli del client API. */
+
+export const API_BASE = '/api';
+
+// Interfaccia per i filtri rapportini
+export interface RapportiniFilters {
+  tipoStufa?: 'pellet' | 'legno';
+  dataInizio?: string;
+  dataFine?: string;
+  marca?: string;
+  modello?: string;
+  clienteId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface RapportiniSummary {
+  total: number;
+  pellet: number;
+  legno: number;
+}
+
+export interface AdminStatisticsResponse {
+  clienti: Array<{
+    cliente: {
+      id: string;
+      nome: string;
+      cognome: string;
+      ragioneSociale: string;
+      indirizzo: string;
+      citta: string;
+      cap: string;
+      telefono: string;
+      email: string;
+    };
+    rapportini: Array<{
+      id: string;
+      dataIntervento: string;
+      tipoStufa: string;
+      tipoIntervento: string;
+    }>;
+    statistiche: {
+      totale: number;
+      pellet: number;
+      legno: number;
+      ultimoIntervento: string | null;
+      primoIntervento: string | null;
+      tipiIntervento: Record<string, number>;
+    };
+  }>;
+  trendMensile: Array<{ month: string; pellet: number; legno: number }>;
+}
+
+// Interfaccia per la risposta paginata
+export interface PaginatedResponse<T> {
+  data: T[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+    hasNext: boolean;
+    hasPrev: boolean;
+  };
+}
+
+// Helper per costruire query string
+export function buildQueryString(params: object): string {
+  const searchParams = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && value !== '') {
+      searchParams.append(key, String(value));
+    }
+  });
+  const queryString = searchParams.toString();
+  return queryString ? `?${queryString}` : '';
+}

@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ data: mapClienteNota(nota) }, { status: 201 });
   } catch (error: unknown) {
     console.error('Error creating cliente note:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella creazione della nota';
+    const message = getSafeErrorMessage(error, 'Errore nella creazione della nota');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

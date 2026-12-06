@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { prisma } from '@/lib/db';
 import { getOrgIdFromRequest, getUserIdFromRequest } from '@/lib/api-auth';
 import { assertRapportinoAccess } from '@/lib/rapportino-immagini';
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest, { params }: RouteContext) {
   } catch (error: unknown) {
     console.error('Error serving immagine:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Errore nel recupero immagine' },
+      { error: getSafeErrorMessage(error, 'Errore nel recupero immagine') },
       { status: 500 }
     );
   }
@@ -87,7 +88,7 @@ export async function DELETE(request: NextRequest, { params }: RouteContext) {
   } catch (error: unknown) {
     console.error('Error deleting immagine:', error);
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Errore nell'eliminazione immagine" },
+      { error: getSafeErrorMessage(error, "Errore nell'eliminazione immagine") },
       { status: 500 }
     );
   }

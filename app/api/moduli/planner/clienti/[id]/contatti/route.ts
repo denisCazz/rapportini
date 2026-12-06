@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -57,7 +58,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ data: mapClienteContatto(contatto) }, { status: 201 });
   } catch (error: unknown) {
     console.error('Error creating cliente contatto:', error);
-    const message = error instanceof Error ? error.message : 'Errore nella creazione del contatto';
+    const message = getSafeErrorMessage(error, 'Errore nella creazione del contatto');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -89,7 +90,7 @@ export async function DELETE(request: NextRequest, context: RouteContext) {
     return NextResponse.json({ success: true });
   } catch (error: unknown) {
     console.error('Error deleting cliente contatto:', error);
-    const message = error instanceof Error ? error.message : 'Errore nell\'eliminazione del contatto';
+    const message = getSafeErrorMessage(error, 'Errore nell\'eliminazione del contatto');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -44,25 +44,37 @@ function PercorsiTab() {
   const [data, setData] = useState(() => toIsoDate(new Date()));
   const [utenteId, setUtenteId] = useState('');
   const [percorso, setPercorso] = useState<PlannerPercorso | null>(null);
-  const [loading, setLoading] = useState(true);
+  // Data/tecnico per cui il percorso a schermo è aggiornato: se diversi, sta caricando
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const [optimizing, setOptimizing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loading = loadedKey !== `${data}|${utenteId}` || refreshing;
 
-  const loadPercorso = useCallback(async (geocodifica = false) => {
-    try {
-      setLoading(true);
-      setError(null);
-      const result = await api.getPlannerPercorso(data, utenteId || undefined, geocodifica);
-      setPercorso(result);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
-  }, [data, utenteId]);
+  const loadPercorso = useCallback(
+    (geocodifica = false) => {
+      const key = `${data}|${utenteId}`;
+      return api
+        .getPlannerPercorso(data, utenteId || undefined, geocodifica)
+        .then((result) => {
+          setPercorso(result);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+        })
+        .finally(() => setLoadedKey(key));
+    },
+    [data, utenteId]
+  );
+
+  const refreshPercorso = (geocodifica = false) => {
+    setRefreshing(true);
+    return loadPercorso(geocodifica).finally(() => setRefreshing(false));
+  };
 
   useEffect(() => {
-    loadPercorso();
+    void loadPercorso();
   }, [loadPercorso]);
 
   const handleOptimize = async () => {
@@ -112,7 +124,7 @@ function PercorsiTab() {
               </select>
             </div>
           )}
-          <Button variant="outline" onClick={() => loadPercorso(true)} disabled={loading}>
+          <Button variant="outline" onClick={() => void refreshPercorso(true)} disabled={loading}>
             Aggiorna
           </Button>
           <Button onClick={handleOptimize} disabled={optimizing || loading || !percorso?.percorso.stops.length}>

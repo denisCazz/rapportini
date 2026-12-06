@@ -6,63 +6,38 @@ import { toast } from 'sonner';
 import { auth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useSettings } from '@/lib/useSettings';
 import SidebarLayout from '@/components/SidebarLayout';
 import PageLoader from '@/components/ui/PageLoader';
 import { Skeleton } from '@/components/ui/skeleton';
 import { AziendaSettings } from '@/types';
 
+function toFormData(settings: AziendaSettings) {
+  return {
+    nomeAzienda: settings.nomeAzienda || '',
+    logo: settings.logo || '',
+    indirizzo: settings.indirizzo || '',
+    partitaIva: settings.partitaIva || '',
+  };
+}
+
 export default function ImpostazioniPage() {
   const router = useRouter();
-  const [settings, setSettings] = useState<AziendaSettings>({});
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-  const [formData, setFormData] = useState({
-    nomeAzienda: '',
-    logo: '',
-    indirizzo: '',
-    partitaIva: '',
-  });
+  const isAuthenticated = useAuthGuard('admin');
+  const { settings, setSettings } = useSettings(isAuthenticated);
+  const [formData, setFormData] = useState(() => toFormData(storage.getSettings()));
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    if (!auth.isAdmin()) {
-      router.push('/');
-      return;
-    }
-    setIsAuthenticated(true);
-    loadSettings();
-  }, [router]);
-
-  const loadSettings = async () => {
-    try {
-      const local = storage.getSettings();
-      setSettings(local);
-      setFormData({
-        nomeAzienda: local.nomeAzienda || '',
-        logo: local.logo || '',
-        indirizzo: local.indirizzo || '',
-        partitaIva: local.partitaIva || '',
-      });
-      if (auth.isAuthenticated()) {
-        const apiSettings = await api.getSettings();
-        setFormData({
-          nomeAzienda: apiSettings.nomeAzienda || '',
-          logo: apiSettings.logo || '',
-          indirizzo: apiSettings.indirizzo || '',
-          partitaIva: apiSettings.partitaIva || '',
-        });
-        setSettings((prev) => ({ ...prev, ...apiSettings }));
-      }
-    } catch {
-      toast.error('Errore nel caricamento delle impostazioni');
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (!isAuthenticated) return;
+    api
+      .getSettings()
+      .then((apiSettings) => setFormData(toFormData(apiSettings)))
+      .catch(() => toast.error('Errore nel caricamento delle impostazioni'))
+      .finally(() => setLoading(false));
+  }, [isAuthenticated]);
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -81,14 +56,14 @@ export default function ImpostazioniPage() {
     try {
       await api.updateSettings(formData);
       storage.saveSettings({ ...storage.getSettings(), ...formData });
-      setSettings((prev) => ({ ...prev, ...formData }));
+      setSettings(formData);
       toast.success('Impostazioni salvate');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Errore nel salvataggio';
       // Se la tabella non esiste, salva comunque in localStorage
       if (msg.includes('organizzazioni non esiste') || msg.includes('TABLE_MISSING')) {
         storage.saveSettings({ ...storage.getSettings(), ...formData });
-        setSettings((prev) => ({ ...prev, ...formData }));
+        setSettings(formData);
         toast.warning('Impostazioni salvate localmente. Verifica DATABASE_URL e che la tabella organizzazioni esista (migrazioni Prisma / schema SQL).');
       } else {
         toast.error(msg);
@@ -145,6 +120,7 @@ export default function ImpostazioniPage() {
             </label>
             <div className="flex items-center gap-4">
               {formData.logo && (
+                // eslint-disable-next-line @next/next/no-img-element -- anteprima data: URL base64, next/image non la ottimizza
                 <img
                   src={formData.logo}
                   alt="Logo"

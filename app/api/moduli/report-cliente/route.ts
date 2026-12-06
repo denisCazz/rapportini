@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { escapeHtml, escapeHtmlMultiline } from '@/lib/html-escape';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { MODULE_CODES } from '@/lib/modules';
@@ -67,16 +68,16 @@ function buildPreventivoEmail(
   const rows = righe
     .map(
       (r) =>
-        `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${r.descrizione || '-'}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:center">${r.quantita}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">€${(r.quantita * r.prezzo_unitario).toFixed(2)}</td></tr>`
+        `<tr><td style="padding:6px 8px;border-bottom:1px solid #eee">${escapeHtml(r.descrizione || '-')}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:center">${r.quantita}</td><td style="padding:6px 8px;border-bottom:1px solid #eee;text-align:right">€${(r.quantita * r.prezzo_unitario).toFixed(2)}</td></tr>`
     )
     .join('');
   const html = `
 <!DOCTYPE html>
 <html>
 <body style="font-family:Arial,sans-serif;color:#222;max-width:640px;margin:0 auto">
-  <h2 style="color:#b91c1c">${aziendaNome}</h2>
-  <p>Gentile ${clienteLabel || 'Cliente'},</p>
-  <p>in allegato trovi il preventivo <strong>${numero}</strong>${titolo ? ` per <strong>${titolo}</strong>` : ''}.</p>
+  <h2 style="color:#b91c1c">${escapeHtml(aziendaNome)}</h2>
+  <p>Gentile ${escapeHtml(clienteLabel || 'Cliente')},</p>
+  <p>in allegato trovi il preventivo <strong>${escapeHtml(numero)}</strong>${titolo ? ` per <strong>${escapeHtml(titolo)}</strong>` : ''}.</p>
   <table style="width:100%;border-collapse:collapse;margin:16px 0">
     <thead>
       <tr style="background:#f3f4f6"><th style="padding:6px 8px;text-align:left">Voce</th><th style="padding:6px 8px">Q.tà</th><th style="padding:6px 8px;text-align:right">Importo</th></tr>
@@ -84,8 +85,8 @@ function buildPreventivoEmail(
     <tbody>${rows || '<tr><td colspan="3" style="padding:8px">Nessuna voce</td></tr>'}</tbody>
   </table>
   <p style="font-size:18px"><strong>Totale: €${totale.toFixed(2)}</strong></p>
-  ${validoFino ? `<p>Valido fino al: ${validoFino}</p>` : ''}
-  ${note ? `<p><strong>Note:</strong><br/>${note.replace(/\n/g, '<br/>')}</p>` : ''}
+  ${validoFino ? `<p>Valido fino al: ${escapeHtml(validoFino)}</p>` : ''}
+  ${note ? `<p><strong>Note:</strong><br/>${escapeHtmlMultiline(note)}</p>` : ''}
   <p style="color:#666;font-size:13px;margin-top:24px">Per accettare il preventivo o per qualsiasi chiarimento, rispondi a questa email.</p>
 </body>
 </html>`;

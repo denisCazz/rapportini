@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useRef, useMemo, Fragment } from 'react';
+import { useState, useEffect, useCallback, useMemo, Fragment } from 'react';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
 import { it } from 'date-fns/locale';
@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import { auth } from '@/lib/auth';
 import { api } from '@/lib/api';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useSettings } from '@/lib/useSettings';
 import SidebarLayout from '@/components/SidebarLayout';
 import { Skeleton } from '@/components/ui/skeleton';
 import ErrorBanner from '@/components/ui/ErrorBanner';
@@ -37,7 +38,6 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import {
-  AziendaSettings,
   ClienteAdminEntry,
   ClientiAdminSummary,
   Rapportino,
@@ -53,8 +53,8 @@ export default function AdminClientiPage() {
   const [summary, setSummary] = useState<ClientiAdminSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [settings, setSettings] = useState<AziendaSettings>({});
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const isAuthenticated = useAuthGuard('admin');
+  const { settings } = useSettings(isAuthenticated);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterCitta, setFilterCitta] = useState('');
   const [filterProvincia, setFilterProvincia] = useState('');
@@ -64,46 +64,33 @@ export default function AdminClientiPage() {
   const [sortField, setSortField] = useState<SortField>('rapportini');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [showExportMenu, setShowExportMenu] = useState(false);
-  const hasLoadedRef = useRef(false);
+
+  const loadClienti = useCallback(
+    () =>
+      api
+        .getClientiAdmin()
+        .then((data) => {
+          setClienti(data.clienti);
+          setSummary(data.summary);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          console.error('Error loading clienti:', err);
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento dei clienti');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reloadClienti = () => {
+    setLoading(true);
+    setError(null);
+    void loadClienti();
+  };
 
   useEffect(() => {
-    if (hasLoadedRef.current) return;
-
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-
-    if (!auth.isAdmin()) {
-      router.push('/');
-      return;
-    }
-
-    hasLoadedRef.current = true;
-    setIsAuthenticated(true);
-    setSettings(storage.getSettings());
-    api.getSettings().then((apiSettings) => {
-      setSettings((prev) => ({ ...prev, ...apiSettings }));
-    }).catch(() => {});
-
-    loadClienti();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const loadClienti = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await api.getClientiAdmin();
-      setClienti(data.clienti);
-      setSummary(data.summary);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento dei clienti');
-      console.error('Error loading clienti:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (isAuthenticated) void loadClienti();
+  }, [isAuthenticated, loadClienti]);
 
   const handleLogout = () => {
     auth.logout();
@@ -188,7 +175,7 @@ export default function AdminClientiPage() {
     }
   };
 
-  const SortIcon = ({ field }: { field: SortField }) => {
+  const renderSortIcon = (field: SortField) => {
     if (sortField !== field) return null;
     return sortDirection === 'asc' ? (
       <ChevronUp className="inline h-4 w-4" />
@@ -365,7 +352,7 @@ export default function AdminClientiPage() {
           )}
         </div>
 
-        {error && <ErrorBanner message={error} onRetry={loadClienti} />}
+        {error && <ErrorBanner message={error} onRetry={reloadClienti} />}
 
         {loading ? (
           <div className="saas-card p-6 space-y-4">
@@ -396,27 +383,27 @@ export default function AdminClientiPage() {
                     className="cursor-pointer select-none"
                     onClick={() => toggleSort('nome')}
                   >
-                    Cliente <SortIcon field="nome" />
+                    Cliente {renderSortIcon('nome')}
                   </TableHead>
                   <TableHead className="hidden lg:table-cell">Contatti</TableHead>
                   <TableHead
                     className="cursor-pointer select-none hidden md:table-cell"
                     onClick={() => toggleSort('citta')}
                   >
-                    Località <SortIcon field="citta" />
+                    Località {renderSortIcon('citta')}
                   </TableHead>
                   <TableHead
                     className="cursor-pointer select-none text-center"
                     onClick={() => toggleSort('rapportini')}
                   >
-                    Rapportini <SortIcon field="rapportini" />
+                    Rapportini {renderSortIcon('rapportini')}
                   </TableHead>
                   <TableHead className="hidden sm:table-cell text-center">Stufe</TableHead>
                   <TableHead
                     className="cursor-pointer select-none hidden xl:table-cell"
                     onClick={() => toggleSort('ultimoIntervento')}
                   >
-                    Ultimo intervento <SortIcon field="ultimoIntervento" />
+                    Ultimo intervento {renderSortIcon('ultimoIntervento')}
                   </TableHead>
                   <TableHead className="w-10" />
                 </TableRow>

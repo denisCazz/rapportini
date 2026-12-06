@@ -32,36 +32,42 @@ export interface UserModuleStatus {
   subscription?: ModuleSubscriptionInfo | null;
 }
 
+async function fetchUserModules(): Promise<{ modules: UserModuleStatus[]; stripeEnabled: boolean }> {
+  const response = await fetchWithAuth('/api/modules/me');
+  const data = await parseResponseBody<{
+    data?: UserModuleStatus[];
+    stripeEnabled?: boolean;
+    error?: string;
+  }>(response);
+  if (!response.ok) {
+    throw new Error(data?.error || 'Errore nel caricamento dei moduli');
+  }
+  return { modules: data?.data || [], stripeEnabled: Boolean(data?.stripeEnabled) };
+}
+
 export function useUserModules() {
   const [modules, setModules] = useState<UserModuleStatus[]>([]);
   const [stripeEnabled, setStripeEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadModules = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await fetchWithAuth('/api/modules/me');
-      const data = await parseResponseBody<{
-        data?: UserModuleStatus[];
-        stripeEnabled?: boolean;
-        error?: string;
-      }>(response);
-      if (!response.ok) {
-        throw new Error(data?.error || 'Errore nel caricamento dei moduli');
-      }
-      setModules(data?.data || []);
-      setStripeEnabled(Boolean(data?.stripeEnabled));
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const loadModules = useCallback(
+    () =>
+      fetchUserModules()
+        .then((result) => {
+          setModules(result.modules);
+          setStripeEnabled(result.stripeEnabled);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
 
   useEffect(() => {
-    loadModules();
+    void loadModules();
   }, [loadModules]);
 
   const isModuleActive = useCallback(

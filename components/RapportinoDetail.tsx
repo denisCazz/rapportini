@@ -32,15 +32,26 @@ function DetailField({ label, value }: { label: string; value?: string | null })
 }
 
 export default function RapportinoDetail({ rapportino, settings, onClose, onEdit }: RapportinoDetailProps) {
-  const [immagini, setImmagini] = useState<RapportinoImmagine[]>(rapportino.immagini ?? []);
+  const inlineImmagini = rapportino.immagini?.length ? rapportino.immagini : null;
+  // Foto caricate dall'API, legate all'id del rapportino a cui appartengono
+  const [fetched, setFetched] = useState<{ id: string; list: RapportinoImmagine[] } | null>(null);
+  const immagini =
+    inlineImmagini ?? (fetched?.id === rapportino.id ? fetched.list : []);
 
   useEffect(() => {
-    if (rapportino.immagini?.length) {
-      setImmagini(rapportino.immagini);
-      return;
-    }
-    api.getRapportinoImmagini(rapportino.id).then(setImmagini).catch(() => {});
-  }, [rapportino.id, rapportino.immagini]);
+    if (inlineImmagini) return;
+    let cancelled = false;
+    const id = rapportino.id;
+    api
+      .getRapportinoImmagini(id)
+      .then((list) => {
+        if (!cancelled) setFetched({ id, list });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [rapportino.id, inlineImmagini]);
 
   useEffect(() => {
     document.body.style.overflow = 'hidden';

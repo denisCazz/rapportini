@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { getSafeErrorMessage } from '@/lib/api-error';
 import { z } from 'zod';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
@@ -201,7 +202,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('Error fetching planner route:', error);
-    const message = error instanceof Error ? error.message : 'Errore nel recupero del percorso';
+    const message = getSafeErrorMessage(error, 'Errore nel recupero del percorso');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
@@ -306,7 +307,7 @@ export async function POST(request: NextRequest) {
     });
   } catch (error: unknown) {
     console.error('Error optimizing planner route:', error);
-    const message = error instanceof Error ? error.message : 'Errore nell\'ottimizzazione del percorso';
+    const message = getSafeErrorMessage(error, 'Errore nell\'ottimizzazione del percorso');
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

@@ -1,16 +1,16 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { auth } from '@/lib/auth';
-import { storage } from '@/lib/storage';
+import { useAuthGuard } from '@/lib/use-auth-guard';
+import { useStoredSettings } from '@/lib/use-stored-settings';
 import { fetchWithAuth, parseResponseBody } from '@/lib/api-helpers';
 import SidebarLayout from '@/components/SidebarLayout';
 import PageLoader from '@/components/ui/PageLoader';
 import ErrorBanner from '@/components/ui/ErrorBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { AziendaSettings } from '@/types';
 import { ModuleCode } from '@/lib/modules';
 
 interface ModuloCatalogo {
@@ -43,52 +43,49 @@ interface AdminModulesResponse {
   error?: string;
 }
 
+async function fetchAdminModules() {
+  const response = await fetchWithAuth('/api/admin/modules');
+  const data = await parseResponseBody<AdminModulesResponse>(response);
+  if (!response.ok) {
+    throw new Error(data?.error || 'Errore nel caricamento');
+  }
+  return data?.data;
+}
+
 export default function AdminModuliPage() {
   const router = useRouter();
-  const [settings, setSettings] = useState<AziendaSettings>({});
+  const authorized = useAuthGuard('modulesAdmin', '/admin');
+  const settings = useStoredSettings();
   const [moduli, setModuli] = useState<ModuloCatalogo[]>([]);
   const [tecnici, setTecnici] = useState<TecnicoModuli[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<string | null>(null);
-  const hasLoadedRef = useRef(false);
+
+  const loadData = useCallback(
+    () =>
+      fetchAdminModules()
+        .then((data) => {
+          setModuli(data?.moduli || []);
+          setTecnici(data?.tecnici || []);
+          setError(null);
+        })
+        .catch((err: unknown) => {
+          setError(err instanceof Error ? err.message : 'Errore nel caricamento');
+        })
+        .finally(() => setLoading(false)),
+    []
+  );
+
+  const reloadData = () => {
+    setLoading(true);
+    setError(null);
+    void loadData();
+  };
 
   useEffect(() => {
-    if (hasLoadedRef.current) return;
-    if (!auth.isAuthenticated()) {
-      router.push('/login');
-      return;
-    }
-    if (!auth.isAdmin()) {
-      router.push('/');
-      return;
-    }
-    if (!auth.canManageModulesAdmin()) {
-      router.push('/admin');
-      return;
-    }
-    hasLoadedRef.current = true;
-    setSettings(storage.getSettings());
-    loadData();
-  }, [router]);
-
-  const loadData = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const response = await fetchWithAuth('/api/admin/modules');
-      const data = await parseResponseBody<AdminModulesResponse>(response);
-      if (!response.ok) {
-        throw new Error(data?.error || 'Errore nel caricamento');
-      }
-      setModuli(data?.data?.moduli || []);
-      setTecnici(data?.data?.tecnici || []);
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore nel caricamento');
-    } finally {
-      setLoading(false);
-    }
-  };
+    if (authorized) void loadData();
+  }, [authorized, loadData]);
 
   const handleToggle = async (utenteId: string, moduleCode: ModuleCode, attivo: boolean) => {
     const key = `${utenteId}:${moduleCode}`;
@@ -143,7 +140,7 @@ export default function AdminModuliPage() {
       {loading ? (
         <PageLoader />
       ) : error ? (
-        <ErrorBanner message={error} onRetry={loadData} />
+        <ErrorBanner message={error} onRetry={reloadData} />
       ) : tecnici.length === 0 ? (
         <Card>
           <CardHeader>

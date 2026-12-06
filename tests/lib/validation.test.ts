@@ -4,7 +4,6 @@ import {
   registerSchema,
   clienteSchema,
   interventoSchema,
-  rapportinoSchema,
   updateCatSchema,
   validateRequest,
 } from '@/lib/validation';
@@ -45,8 +44,20 @@ describe('Validation Schemas', () => {
         cognome: 'Rossi',
         email: 'mario@example.com',
         ruolo: 'operatore',
+        qualifica: 'Tecnico manutentore',
       });
       expect(result.success).toBe(true);
+    });
+
+    it('should require qualifica for operatore', () => {
+      const result = registerSchema.safeParse({
+        username: 'newuser',
+        password: 'password123',
+        nome: 'Mario',
+        cognome: 'Rossi',
+        ruolo: 'operatore',
+      });
+      expect(result.success).toBe(false);
     });
 
     it('should reject short username', () => {

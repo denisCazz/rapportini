@@ -16,8 +16,8 @@ NEXT_PUBLIC_APP_ENV=PROD
 **Opzione A — variabili separate (consigliata):**
 
 ```env
-POSTGRES_HOST=212.227.193.249
-POSTGRES_PORT=60001
+POSTGRES_HOST=db.example.com
+POSTGRES_PORT=5432
 POSTGRES_USER=postgres
 POSTGRES_PASSWORD=
 POSTGRES_DB=rapportini_eva
@@ -60,7 +60,13 @@ Poi: `npm run db:seed`
 
 ## Email (opzionale)
 
-`RESEND_API_KEY` oppure `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM`
+Le email (reset password, report cliente, promemoria scadenze) passano da [Resend](https://resend.com):
+
+- `RESEND_API_KEY` — chiave API
+- `EMAIL_FROM` — mittente su un dominio verificato in Resend (es. `Eva Calor <noreply@tuodominio.it>`)
+- `EMAIL_REPLY_TO` — opzionale, indirizzo per le risposte dei clienti
+
+In produzione `NEXT_PUBLIC_APP_URL` è obbligatorio: il link di reset password viene costruito da lì.
 
 ## Sicurezza
 
