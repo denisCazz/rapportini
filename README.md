@@ -89,7 +89,7 @@ Primo admin: configurare `SEED_ADMIN_USERNAME` e `SEED_ADMIN_PASSWORD` in `.env`
 **DB esterno** (es. `db.example.com`): imposta `POSTGRES_*` in `.env` e avvia solo app:
 
 ```bash
-docker compose up app caddy
+docker compose --profile vps up app caddy
 ```
 
 **Postgres locale** (sviluppo):

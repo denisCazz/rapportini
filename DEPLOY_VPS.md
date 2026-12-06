@@ -45,8 +45,8 @@ Segui la documentazione ufficiale Docker Engine + Compose plugin.
 git clone <repo> bitora && cd bitora
 cp .env.example .env
 # modifica .env: POSTGRES_PASSWORD, JWT_SECRET, DOMAIN=app.tuodominio.it, NEXT_PUBLIC_APP_URL=https://app.tuodominio.it
-docker compose build
-docker compose up -d
+docker compose --profile vps --profile local-db build
+docker compose --profile vps --profile local-db up -d
 ```
 
 Prima produzione: applica schema SQL / `npx prisma migrate deploy` sul volume Postgres (vedi [docs/DATA_MIGRATION.md](docs/DATA_MIGRATION.md)).
