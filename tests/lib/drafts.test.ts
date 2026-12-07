@@ -241,3 +241,17 @@ describe('Utility Functions', () => {
     });
   });
 });
+
+describe('isDraftMeaningful', () => {
+  it('ignora la bozza creata solo aprendo il form (operatore precompilato)', async () => {
+    const { isDraftMeaningful } = await import('@/lib/drafts');
+    expect(isDraftMeaningful({ step: 1, data: { form: { operatore: { nome: 'Mario' }, cliente: { nome: '' } } } })).toBe(false);
+  });
+
+  it('considera bozza chi ha superato lo step 1 o inserito il cliente', async () => {
+    const { isDraftMeaningful } = await import('@/lib/drafts');
+    expect(isDraftMeaningful({ step: 2, data: { form: {} } })).toBe(true);
+    expect(isDraftMeaningful({ step: 1, data: { form: { cliente: { cognome: 'Rossi' } } } })).toBe(true);
+    expect(isDraftMeaningful(null)).toBe(false);
+  });
+});

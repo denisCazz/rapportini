@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { auth } from '@/lib/auth';
-import { deleteDraft, getDrafts, parseRapportinoDraftPayload } from '@/lib/drafts';
+import { deleteDraft, getDrafts, isDraftMeaningful, parseRapportinoDraftPayload } from '@/lib/drafts';
 import { listPendingRapportini, type PendingRapportino } from '@/lib/offline-queue';
 import { TIPOLOGIA_INTERVENTO_LABELS } from '@/lib/rapportino-constants';
 import type { TipologiaIntervento } from '@/types';
@@ -26,7 +26,7 @@ function readBozze(): BozzaLocale[] {
   const userId = auth.getUser()?.id;
   if (!userId) return [];
   return getDrafts()
-    .filter((d) => d.userId === userId && !d.id.startsWith('edit_'))
+    .filter((d) => d.userId === userId && !d.id.startsWith('edit_') && isDraftMeaningful(d))
     .map((d) => {
       const { form } = parseRapportinoDraftPayload(d.data);
       const cliente = (form.cliente ?? {}) as Record<string, unknown>;

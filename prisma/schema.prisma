@@ -51,8 +51,24 @@ model Moduli {
   created_at      DateTime? @default(now()) @db.Timestamptz(6)
 
   utente_moduli UtenteModuli[]
+  organizzazione_moduli OrganizzazioneModuli[]
 
   @@map("moduli")
+}
+
+/// Moduli abilitati per un'organizzazione CAT (gestiti dall'admin piattaforma).
+/// Valgono per tutti i dipendenti del CAT: senza riga attiva, nessun dipendente ha il modulo.
+model OrganizzazioneModuli {
+  id         String    @id @default(uuid()) @db.Uuid
+  org_id     String    @db.VarChar(100)
+  modulo_id  String    @db.Uuid
+  attivo     Boolean   @default(false)
+  updated_at DateTime? @default(now()) @db.Timestamptz(6)
+
+  moduli Moduli @relation(fields: [modulo_id], references: [id], onDelete: Cascade)
+
+  @@unique([org_id, modulo_id], map: "uq_organizzazione_moduli_org_modulo")
+  @@map("organizzazione_moduli")
 }
 
 model UtenteModuli {

@@ -1,4 +1,11 @@
 /** @type {import('tailwindcss').Config} */
+
+/**
+ * Colore del tema da variabile CSS con supporto ai modificatori di opacità
+ * (es. bg-primary/10): senza, Tailwind 3 li ignora e il colore resta trasparente.
+ */
+const withAlpha = (name) => `color-mix(in srgb, var(--${name}) calc(<alpha-value> * 100%), transparent)`;
+
 module.exports = {
   darkMode: 'class',
   content: [
@@ -13,34 +20,34 @@ module.exports = {
         heading: ['var(--font-heading)', 'var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       colors: {
-        border: 'var(--border)',
-        input: 'var(--input)',
-        ring: 'var(--ring)',
-        background: 'var(--background)',
-        foreground: 'var(--foreground)',
+        border: withAlpha('border'),
+        input: withAlpha('input'),
+        ring: withAlpha('ring'),
+        background: withAlpha('background'),
+        foreground: withAlpha('foreground'),
         card: {
-          DEFAULT: 'var(--card)',
-          foreground: 'var(--card-foreground)',
+          DEFAULT: withAlpha('card'),
+          foreground: withAlpha('card-foreground'),
         },
         popover: {
-          DEFAULT: 'var(--popover)',
-          foreground: 'var(--popover-foreground)',
+          DEFAULT: withAlpha('popover'),
+          foreground: withAlpha('popover-foreground'),
         },
         muted: {
-          DEFAULT: 'var(--muted)',
-          foreground: 'var(--muted-foreground)',
+          DEFAULT: withAlpha('muted'),
+          foreground: withAlpha('muted-foreground'),
         },
         accent: {
-          DEFAULT: 'var(--accent)',
-          foreground: 'var(--accent-foreground)',
+          DEFAULT: withAlpha('accent'),
+          foreground: withAlpha('accent-foreground'),
         },
         destructive: {
-          DEFAULT: 'var(--destructive)',
-          foreground: 'var(--destructive-foreground, oklch(0.985 0 0))',
+          DEFAULT: withAlpha('destructive'),
+          foreground: withAlpha('destructive-foreground'),
         },
         primary: {
-          DEFAULT: 'var(--primary)',
-          foreground: 'var(--primary-foreground)',
+          DEFAULT: withAlpha('primary'),
+          foreground: withAlpha('primary-foreground'),
           50: '#fef2f2',
           100: '#fde3e4',
           200: '#fbcbcd',
@@ -54,8 +61,8 @@ module.exports = {
           950: '#41090c',
         },
         secondary: {
-          DEFAULT: 'var(--secondary)',
-          foreground: 'var(--secondary-foreground)',
+          DEFAULT: withAlpha('secondary'),
+          foreground: withAlpha('secondary-foreground'),
         },
         surface: {
           50: '#f8fafc',
@@ -71,6 +78,9 @@ module.exports = {
           950: '#020617',
         }
       },
+      // Anello predefinito (ring/ring-1 senza colore): colore del tema, non il blu di Tailwind
+      ringColor: { DEFAULT: withAlpha('ring') },
+      ringOpacity: { DEFAULT: '0.4' },
       boxShadow: {
         soft: '0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06)',
       },

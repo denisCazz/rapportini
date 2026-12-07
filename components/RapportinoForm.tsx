@@ -42,6 +42,7 @@ import {
   parseRapportinoDraftPayload,
   getNewRapportinoDraftKey,
   purgeForeignDrafts,
+  isDraftMeaningful,
   type RapportinoDraftUiState,
 } from '@/lib/drafts';
 import { usePWA } from '@/lib/pwa-context';
@@ -118,14 +119,15 @@ export default function RapportinoForm({
     if (!user) return null;
     purgeForeignDrafts(user.id);
     deleteDraft(LEGACY_NEW_RAPPORTINO_DRAFT_KEY);
-    return getDraftForUser(getNewRapportinoDraftKey(user.id), user.id);
+    const draft = getDraftForUser(getNewRapportinoDraftKey(user.id), user.id);
+    return isDraftMeaningful(draft) ? draft : null;
   });
   const [draftResolved, setDraftResolved] = useState(() => {
     if (initialRapportino || prefillInterventoId) return true;
     if (typeof window === 'undefined') return true;
     const user = auth.getUser();
     if (!user) return true;
-    return !getDraftForUser(getNewRapportinoDraftKey(user.id), user.id);
+    return !isDraftMeaningful(getDraftForUser(getNewRapportinoDraftKey(user.id), user.id));
   });
   const [operatoreFirmaFromProfile, setOperatoreFirmaFromProfile] = useState(false);
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([]);
@@ -597,10 +599,12 @@ export default function RapportinoForm({
     <Card className="mb-8 p-4 sm:p-6">
       <div className="mb-6 sm:mb-8">
         <div className="flex items-start justify-between gap-3 mb-5 sm:mb-6">
-          <div className="min-w-0 flex-1">
+          {/* Su mobile il titolo è già nella barra in alto */}
+          <div className="hidden min-w-0 flex-1 sm:block">
             <h2 className="mb-1 font-heading text-xl font-bold tracking-tight text-foreground sm:text-3xl">{initialRapportino ? 'Modifica Rapportino' : 'Nuovo Rapportino'}</h2>
             <p className="text-sm text-muted-foreground font-medium">Compila tutti i campi obbligatori per creare un nuovo rapportino</p>
           </div>
+          <p className="flex-1 text-sm text-muted-foreground sm:hidden">I campi con * sono obbligatori</p>
           <button
             onClick={onCancel}
             className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md p-2.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"

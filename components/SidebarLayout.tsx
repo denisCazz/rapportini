@@ -92,6 +92,8 @@ export default function SidebarLayout({
   const isAdmin = hydrated && auth.isAdmin();
   const isPlatformAdmin = hydrated && auth.isPlatformAdmin();
   const isCatAdmin = hydrated && auth.isCatAdmin();
+  // Dipendenti CAT: moduli decisi dall'admin piattaforma, niente abbonamento personale
+  const isCatMember = Boolean(user?.org_id?.startsWith('cat-'));
   const canManageModules = hydrated && auth.canManageModulesAdmin();
   const canCreateRapportini = hydrated && auth.canCreateRapportini();
   // Il menu mobile è aperto solo sulla pagina dove l'utente l'ha aperto
@@ -187,7 +189,7 @@ export default function SidebarLayout({
           active={isActive('/rapportini') || pathname.startsWith('/rapportini/')}
         />
 
-        {user?.ruolo === 'operatore' && (
+        {(user?.ruolo === 'operatore' || isCatAdmin) && (
           <>
             <p className={sectionLabelClass}>Moduli</p>
             {PAID_MODULES.map((modulo) => (
@@ -199,12 +201,14 @@ export default function SidebarLayout({
                 active={pathname === modulo.href || pathname.startsWith(`${modulo.href}/`)}
               />
             ))}
+            {!isCatMember && (
             <NavItem
               href="/utente/abbonamento"
               icon={CreditCard}
               label="Abbonamento"
               active={isActive('/utente/abbonamento')}
             />
+            )}
           </>
         )}
 
@@ -228,14 +232,6 @@ export default function SidebarLayout({
               label="Impostazioni"
               active={isActive('/admin/impostazioni')}
             />
-            {isCatAdmin && (
-              <NavItem
-                href="/admin/cat-moduli"
-                icon={Puzzle}
-                label="Moduli operatori"
-                active={isActive('/admin/cat-moduli')}
-              />
-            )}
             {canManageModules && (
               <NavItem href="/admin/moduli" icon={Puzzle} label="Moduli" active={isActive('/admin/moduli')} />
             )}

@@ -82,6 +82,8 @@ export default function ModulePageShell({ modulo, children }: ModulePageShellPro
 
   const isPlatformAdmin = auth.isPlatformAdmin();
   const isCatAdmin = auth.isCatAdmin();
+  // Dipendenti CAT: i moduli li abilita l'admin piattaforma sul CAT, non si acquistano qui
+  const isCatMember = Boolean(auth.getUser()?.org_id?.startsWith('cat-'));
   const canAccess = isPlatformAdmin || isModuleActive(modulo.code);
 
   return (
@@ -95,6 +97,13 @@ export default function ModulePageShell({ modulo, children }: ModulePageShellPro
         <PageLoader />
       ) : canAccess ? (
         children
+      ) : isCatMember ? (
+        <div className="mx-auto max-w-lg rounded-xl border border-border bg-card p-8 text-center">
+          <p className="font-heading text-lg font-semibold text-foreground">Modulo non abilitato</p>
+          <p className="mt-2 text-sm text-muted-foreground">
+            &quot;{modulo.nome}&quot; non è attivo per il tuo centro assistenza. Chiedi all&apos;amministratore di abilitarlo.
+          </p>
+        </div>
       ) : (
         <ActivateModulePlaceholder
           modulo={modulo}

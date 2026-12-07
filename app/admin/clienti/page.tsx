@@ -562,9 +562,47 @@ export default function AdminClientiPage() {
                                     <div className="flex justify-between gap-4">
                                       <dt className="text-muted-foreground">Indirizzo</dt>
                                       <dd className="text-right">
-                                        {entry.cliente.indirizzo}
-                                        {entry.cliente.via && ` (${entry.cliente.via} ${entry.cliente.numeroCivico})`}
+                                        {[entry.cliente.via, entry.cliente.numeroCivico].filter(Boolean).join(' ') ||
+                                          entry.cliente.indirizzo}
+                                        <br />
+                                        <span className="text-muted-foreground">
+                                          {[entry.cliente.cap, entry.cliente.citta].filter(Boolean).join(' ')}
+                                          {entry.cliente.provincia ? ` (${entry.cliente.provincia})` : ''}
+                                        </span>
                                       </dd>
+                                    </div>
+                                    {/* Su mobile le colonne Contatti/Stufa/Interventi sono nascoste: qui restano visibili */}
+                                    <div className="flex justify-between gap-4">
+                                      <dt className="text-muted-foreground">Telefono</dt>
+                                      <dd>
+                                        <a href={`tel:${entry.cliente.telefono.replace(/\s/g, '')}`} className="font-medium text-primary hover:underline">
+                                          {entry.cliente.telefono}
+                                        </a>
+                                      </dd>
+                                    </div>
+                                    {entry.cliente.email && (
+                                      <div className="flex justify-between gap-4">
+                                        <dt className="text-muted-foreground">Email</dt>
+                                        <dd className="min-w-0 truncate">
+                                          <a href={`mailto:${entry.cliente.email}`} className="hover:underline">
+                                            {entry.cliente.email}
+                                          </a>
+                                        </dd>
+                                      </div>
+                                    )}
+                                    {entry.statistiche.stufaAttuale && (
+                                      <div className="flex justify-between gap-4 md:hidden">
+                                        <dt className="text-muted-foreground">Stufa</dt>
+                                        <dd className="text-right">
+                                          {[entry.statistiche.stufaAttuale.marca, entry.statistiche.stufaAttuale.modello].filter(Boolean).join(' ')}
+                                          {' · '}
+                                          {entry.statistiche.stufaAttuale.tipo === 'pellet' ? 'Pellet' : 'Legna'}
+                                        </dd>
+                                      </div>
+                                    )}
+                                    <div className="flex justify-between gap-4 sm:hidden">
+                                      <dt className="text-muted-foreground">Interventi</dt>
+                                      <dd>{entry.statistiche.totale}</dd>
                                     </div>
                                     {entry.cliente.partitaIva && (
                                       <div className="flex justify-between gap-4">

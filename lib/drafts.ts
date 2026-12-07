@@ -36,6 +36,20 @@ export function getNewRapportinoDraftKey(userId: string): string {
   return `rapportino_new_${userId}`;
 }
 
+/**
+ * Bozza con contenuto reale: superato lo step 1 oppure cliente già inserito.
+ * Aprire il form precompila l'operatore e salva una bozza "vuota" che non va proposta.
+ */
+export function isDraftMeaningful(draft: Pick<Draft, 'data' | 'step'> | null | undefined): boolean {
+  if (!draft) return false;
+  if ((draft.step || 1) > 1) return true;
+  const { form } = parseRapportinoDraftPayload(draft.data);
+  const cliente = (form.cliente ?? {}) as Record<string, unknown>;
+  return ['nome', 'cognome', 'telefono'].some(
+    (k) => typeof cliente[k] === 'string' && (cliente[k] as string).trim() !== ''
+  );
+}
+
 /** Normalizza bozze vecchie (solo form values) e nuove (form + ui) */
 export function parseRapportinoDraftPayload(data: unknown): RapportinoDraftPayload {
   if (data && typeof data === 'object' && 'form' in data) {

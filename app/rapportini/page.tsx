@@ -117,11 +117,11 @@ export default function RapportiniSearchPage() {
       pageSubtitle="Cerca e gestisci i rapportini"
       onLogout={handleLogout}
     >
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
         {canCreateRapportini && (
           <Link
             href="/rapportini/nuovo"
-            className="group flex items-center gap-4 rounded-xl bg-primary p-5 text-white shadow-sm transition-colors hover:bg-primary-700"
+            className="group col-span-2 flex items-center gap-4 rounded-xl bg-primary p-4 text-white shadow-sm transition-colors hover:bg-primary-700 sm:col-span-1 sm:p-5"
           >
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/15">
               <Plus className="h-5 w-5" />
@@ -159,13 +159,13 @@ export default function RapportiniSearchPage() {
               }}
               aria-pressed={active}
               className={cn(
-                'flex items-center gap-4 rounded-xl border bg-card p-5 text-left transition-colors',
+                'flex items-center gap-3 rounded-xl border bg-card p-4 text-left transition-colors sm:gap-4 sm:p-5',
                 active ? 'border-zinc-900 ring-1 ring-zinc-900 dark:border-white dark:ring-white' : 'border-border hover:border-zinc-400'
               )}
             >
               <span
                 className={cn(
-                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg',
+                  'hidden h-11 w-11 shrink-0 items-center justify-center rounded-lg sm:flex',
                   active ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-muted text-foreground'
                 )}
               >

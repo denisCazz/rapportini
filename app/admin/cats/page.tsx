@@ -360,7 +360,7 @@ export default function AdminCatsPage() {
                   <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border p-4">
                     <Button size="sm" className="gap-1.5" onClick={() => setPanelCat(cat)}>
                       <Users className="h-3.5 w-3.5" />
-                      Dipendenti
+                      Dipendenti e moduli
                     </Button>
                     <Button size="sm" variant="outline" disabled={updatingOrgId === cat.org_id} onClick={() => openEditModal(cat)}>
                       Modifica dati

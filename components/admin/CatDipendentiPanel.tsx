@@ -30,7 +30,14 @@ interface DipendentiData {
   assegnabili: CatUtente[];
 }
 
-type Tab = 'dipendenti' | 'assegna' | 'nuovo';
+type Tab = 'dipendenti' | 'moduli' | 'assegna' | 'nuovo';
+
+interface CatModulo {
+  code: string;
+  nome: string;
+  descrizione: string;
+  attivo: boolean;
+}
 
 const RUOLO_LABEL: Record<string, string> = {
   admin_cat: 'Admin CAT',
@@ -85,6 +92,35 @@ export default function CatDipendentiPanel({
   const [assignRole, setAssignRole] = useState<'operatore' | 'admin_cat'>('operatore');
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [moduli, setModuli] = useState<CatModulo[] | null>(null);
+  const [savingModulo, setSavingModulo] = useState<string | null>(null);
+
+  const loadModuli = useCallback(
+    () =>
+      fetchWithAuth(`/api/admin/cats/${encodeURIComponent(orgId)}/moduli`)
+        .then((res) => parseResponseBody<{ data?: CatModulo[]; error?: string }>(res))
+        .then((body) => setModuli(body?.data ?? []))
+        .catch(() => toast.error('Errore nel caricamento dei moduli')),
+    [orgId]
+  );
+
+  const toggleModulo = async (m: CatModulo) => {
+    setSavingModulo(m.code);
+    try {
+      const res = await fetchWithAuth(`/api/admin/cats/${encodeURIComponent(orgId)}/moduli`, {
+        method: 'PUT',
+        body: JSON.stringify({ module_code: m.code, attivo: !m.attivo }),
+      });
+      const out = await parseResponseBody<{ error?: string }>(res);
+      if (!res.ok) throw new Error(out?.error || 'Salvataggio non riuscito');
+      setModuli((prev) => prev?.map((x) => (x.code === m.code ? { ...x, attivo: !m.attivo } : x)) ?? null);
+      toast.success(`${m.nome} ${m.attivo ? 'disattivato' : 'attivato'} per tutto il CAT`);
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Salvataggio non riuscito');
+    } finally {
+      setSavingModulo(null);
+    }
+  };
 
   const load = useCallback(
     () =>
@@ -161,10 +197,11 @@ export default function CatDipendentiPanel({
     );
   }, [data, search]);
 
-  const tabs: Array<{ key: Tab; label: string }> = [
-    { key: 'dipendenti', label: `Dipendenti${data ? ` (${data.dipendenti.length})` : ''}` },
-    { key: 'assegna', label: 'Assegna esistente' },
-    { key: 'nuovo', label: 'Nuovo dipendente' },
+  const tabs: Array<{ key: Tab; label: string; short: string }> = [
+    { key: 'dipendenti', label: `Dipendenti${data ? ` (${data.dipendenti.length})` : ''}`, short: `Dipendenti${data ? ` (${data.dipendenti.length})` : ''}` },
+    { key: 'moduli', label: 'Moduli', short: 'Moduli' },
+    { key: 'assegna', label: 'Assegna esistente', short: 'Assegna' },
+    { key: 'nuovo', label: 'Nuovo dipendente', short: 'Nuovo' },
   ];
 
   return createPortal(
@@ -188,15 +225,19 @@ export default function CatDipendentiPanel({
             <button
               key={t.key}
               type="button"
-              onClick={() => setTab(t.key)}
+              onClick={() => {
+                setTab(t.key);
+                if (t.key === 'moduli' && moduli === null) void loadModuli();
+              }}
               className={cn(
-                '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+                '-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-medium transition-colors',
                 tab === t.key
                   ? 'border-primary text-foreground'
                   : 'border-transparent text-muted-foreground hover:text-foreground'
               )}
             >
-              {t.label}
+              <span className="sm:hidden">{t.short}</span>
+              <span className="hidden sm:inline">{t.label}</span>
             </button>
           ))}
         </nav>
@@ -242,7 +283,7 @@ export default function CatDipendentiPanel({
                             'Ruolo aggiornato'
                           )
                         }
-                        className="rounded-md border border-input bg-background px-2 py-1 text-xs"
+                        className="min-h-9 rounded-md border border-input bg-background px-2 py-1 text-xs"
                         aria-label="Ruolo"
                       >
                         <option value="operatore">Tecnico</option>
@@ -259,11 +300,11 @@ export default function CatDipendentiPanel({
                             u.attivo ? 'Utente disattivato' : 'Utente riattivato'
                           )
                         }
-                        className="text-xs font-medium text-muted-foreground hover:text-foreground"
+                        className="py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
                       >
                         {u.attivo ? 'Disattiva' : 'Riattiva'}
                       </button>
-                      <span className="text-xs text-border">|</span>
+                      <span className="self-center text-xs text-border">|</span>
                       <button
                         type="button"
                         disabled={busyId === u.id}
@@ -276,7 +317,7 @@ export default function CatDipendentiPanel({
                             void patch({ azione: 'rimuovi', utente_id: u.id }, 'Utente tolto dal CAT');
                           }
                         }}
-                        className="text-xs font-medium text-destructive hover:underline"
+                        className="py-1.5 text-xs font-medium text-destructive hover:underline"
                       >
                         Togli dal CAT
                       </button>
@@ -285,6 +326,48 @@ export default function CatDipendentiPanel({
                 ))}
               </ul>
             )
+          )}
+
+          {tab === 'moduli' && (
+            <div className="space-y-3">
+              <p className="text-sm text-muted-foreground">
+                I moduli attivi valgono per tutti i dipendenti del CAT. Se un modulo è spento, nessun
+                dipendente del CAT può usarlo.
+              </p>
+              {moduli === null ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">Caricamento…</p>
+              ) : (
+                <ul className="divide-y divide-border rounded-lg border border-border">
+                  {moduli.map((m) => (
+                    <li key={m.code} className="flex items-center gap-3 px-3 py-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-medium text-foreground">{m.nome}</p>
+                        <p className="text-xs text-muted-foreground">{m.descrizione}</p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={m.attivo}
+                        aria-label={`${m.nome}: ${m.attivo ? 'attivo' : 'spento'}`}
+                        disabled={savingModulo === m.code}
+                        onClick={() => void toggleModulo(m)}
+                        className={cn(
+                          'relative h-6 w-11 shrink-0 rounded-full transition-colors disabled:opacity-50',
+                          m.attivo ? 'bg-primary' : 'bg-zinc-300 dark:bg-zinc-700'
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform',
+                            m.attivo ? 'translate-x-[22px]' : 'translate-x-0.5'
+                          )}
+                        />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
 
           {data && tab === 'assegna' && (

@@ -93,14 +93,14 @@ export default function RapportinoDetail({ rapportino, settings, onClose, onEdit
             </div>
             <div className="flex w-full flex-wrap gap-2 print:hidden sm:w-auto">
               {onEdit && (
-                <button onClick={onEdit} className="flex flex-1 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted sm:flex-none">
+                <button onClick={onEdit} className="flex flex-1 min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border bg-card px-2 py-2 text-sm font-medium hover:bg-muted sm:flex-none sm:px-4">
                   Modifica
                 </button>
               )}
-              <button onClick={() => downloadPDF(rapportino, settings)} className="flex flex-1 items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:flex-none">
+              <button onClick={() => downloadPDF(rapportino, settings)} className="flex flex-1 min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md bg-primary px-2 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90 sm:flex-none sm:px-4">
                 Scarica PDF
               </button>
-              <button onClick={onClose} className="flex flex-1 items-center justify-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-muted sm:flex-none">
+              <button onClick={onClose} className="flex flex-1 min-h-10 items-center justify-center gap-2 whitespace-nowrap rounded-md border border-border bg-card px-2 py-2 text-sm font-medium hover:bg-muted sm:flex-none sm:px-4">
                 Chiudi
               </button>
             </div>

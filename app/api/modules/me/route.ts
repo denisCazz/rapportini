@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
       return tenant.response;
     }
 
-    const { id: userId, org_id: orgId, ruolo } = tenant.user;
+    const { id: userId, org_id: orgId } = tenant.user;
 
     if (isStripeConfigured()) {
       try {
@@ -29,16 +29,8 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    let activeCodes = await getActiveModuleCodesForUser(userId, orgId);
-
-    // Admin CAT con pacchetto attivo: tutti i moduli accessibili.
-    const { isCatAdmin } = await import('@/lib/roles');
-    if (isCatAdmin(ruolo)) {
-      const { isCatBundleSubscriptionActive } = await import('@/lib/cat-subscription');
-      if (await isCatBundleSubscriptionActive(orgId)) {
-        activeCodes = PAID_MODULES.map((m) => m.code);
-      }
-    }
+    // Per i dipendenti CAT include già la cascata dei moduli abilitati sul CAT
+    const activeCodes = await getActiveModuleCodesForUser(userId, orgId);
 
     const subscriptions = await prisma.utenteModuli.findMany({
       where: { utente_id: userId, org_id: orgId },

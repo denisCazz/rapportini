@@ -6,6 +6,7 @@ import {
   subscriptionStatusForStorage,
 } from '@/lib/subscription-status';
 import { isStripeConfigured } from '@/lib/stripe';
+import { getCatCascadeModules } from '@/lib/cat-modules';
 
 export { isSubscriptionStatusActive } from '@/lib/subscription-status';
 
@@ -15,6 +16,10 @@ export async function getActiveModuleCodesForUser(
   userId: string,
   orgId: string
 ): Promise<ModuleCode[]> {
+  // Dipendenti CAT: valgono i moduli abilitati sul CAT
+  const catModules = await getCatCascadeModules(orgId);
+  if (catModules) return catModules;
+
   const utente = await prisma.utenti.findFirst({
     where: { id: userId, org_id: orgId },
     select: { stripe_user_bundle_status: true },
@@ -46,6 +51,9 @@ export async function isModuleActiveForUser(
   orgId: string,
   moduleCode: ModuleCode
 ): Promise<boolean> {
+  const catModules = await getCatCascadeModules(orgId);
+  if (catModules) return catModules.includes(moduleCode);
+
   const utente = await prisma.utenti.findFirst({
     where: { id: userId, org_id: orgId },
     select: { stripe_user_bundle_status: true },

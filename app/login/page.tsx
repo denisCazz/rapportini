@@ -131,7 +131,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     required
                     disabled={isLoading}
-                    placeholder="••••••••"
+                    placeholder="La tua password"
                     autoComplete="current-password"
                     className="pr-10"
                   />

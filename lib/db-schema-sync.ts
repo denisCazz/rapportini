@@ -73,6 +73,14 @@ const SCHEMA_PATCHES: string[] = [
     ('preventivi', 'Preventivi', 'Creazione preventivi e conversione in rapportino')
   ON CONFLICT (code) DO NOTHING`,
   `ALTER TABLE IF EXISTS moduli ADD COLUMN IF NOT EXISTS stripe_price_id VARCHAR(255)`,
+  `CREATE TABLE IF NOT EXISTS organizzazione_moduli (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    org_id VARCHAR(100) NOT NULL,
+    modulo_id UUID NOT NULL REFERENCES moduli(id) ON DELETE CASCADE,
+    attivo BOOLEAN NOT NULL DEFAULT false,
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_organizzazione_moduli_org_modulo UNIQUE (org_id, modulo_id)
+  )`,
   `ALTER TABLE IF EXISTS utenti ADD COLUMN IF NOT EXISTS stripe_user_bundle_subscription_id VARCHAR(255)`,
   `ALTER TABLE IF EXISTS utenti ADD COLUMN IF NOT EXISTS stripe_user_bundle_status VARCHAR(50)`,
   `ALTER TABLE IF EXISTS utenti ADD COLUMN IF NOT EXISTS user_bundle_trial_ends_at TIMESTAMPTZ`,

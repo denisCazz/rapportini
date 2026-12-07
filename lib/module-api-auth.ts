@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isModuleActiveForUser, refreshUserStripeSubscriptions } from '@/lib/module-access';
 import { isStripeConfigured } from '@/lib/stripe';
-import { isCatBundleSubscriptionActive } from '@/lib/cat-subscription';
+import { getCatCascadeModules } from '@/lib/cat-modules';
 import { ModuleCode } from '@/lib/modules';
 import { requireAuthenticatedTenant } from '@/lib/tenant-context';
-import { isCatAdmin, isPlatformAdmin } from '@/lib/roles';
+import { isPlatformAdmin } from '@/lib/roles';
 
 export interface ModuleAuthUser {
   id: string;
@@ -31,9 +31,15 @@ export async function requireModuleAccess(
     return { ok: true, user };
   }
 
-  // Admin CAT: accesso ai moduli se il pacchetto CAT dell'org è attivo.
-  if (isCatAdmin(user.ruolo) && (await isCatBundleSubscriptionActive(user.org_id))) {
-    return { ok: true, user };
+  // Dipendenti CAT (admin CAT inclusi): solo i moduli abilitati sul CAT dall'admin piattaforma
+  const catModules = await getCatCascadeModules(user.org_id);
+  if (catModules) {
+    return catModules.includes(moduleCode)
+      ? { ok: true, user }
+      : {
+          ok: false,
+          response: NextResponse.json({ error: 'Modulo non abilitato per il tuo centro assistenza' }, { status: 403 }),
+        };
   }
 
   if (isStripeConfigured()) {

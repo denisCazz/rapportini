@@ -241,7 +241,7 @@ export default function UsersPage() {
   const inputClass =
     'w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-ring/40';
   const labelClass = 'mb-1 block text-sm font-medium text-foreground';
-  const thClass = 'px-6 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground';
+  const thClass = 'px-3 py-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground';
 
   return (
     <SidebarLayout
@@ -274,7 +274,73 @@ export default function UsersPage() {
             <p className="mt-4 text-muted-foreground">Caricamento utenti...</p>
           </div>
         ) : (
-          <div className="saas-card overflow-hidden">
+          <>
+          {/* Mobile: una scheda per utente, con tutte le azioni a portata di dito */}
+          <ul className="grid gap-3 sm:grid-cols-2 xl:hidden">
+            {users.map((user) => (
+              <li key={user.id} className="saas-card flex flex-col p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-foreground">{user.nome} {user.cognome}</p>
+                    <p className="truncate text-sm text-muted-foreground">
+                      @{user.username}
+                      {isPlatformAdminUser ? ` · ${user.organizzazione || 'Piattaforma'}` : ''}
+                    </p>
+                  </div>
+                  <span className={`shrink-0 rounded-full px-2 py-1 text-xs font-medium ${
+                    user.ruolo === 'admin' || user.ruolo === 'admin_cat'
+                      ? 'bg-primary/10 text-primary ring-1 ring-inset ring-primary/20'
+                      : 'bg-muted text-foreground ring-1 ring-inset ring-border'
+                  }`}>
+                    {user.ruolo === 'admin_cat' ? 'admin CAT' : user.ruolo}
+                  </span>
+                </div>
+                {(user.email || user.telefono) && (
+                  <p className="mt-2 truncate text-sm text-muted-foreground">
+                    {[user.telefono, user.email].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <p className="mb-3 mt-1 text-xs text-muted-foreground">
+                  Ultimo accesso:{' '}
+                  {user.ultimo_accesso ? format(new Date(user.ultimo_accesso), 'dd/MM/yyyy HH:mm', { locale: it }) : 'mai'}
+                </p>
+                <div className="mt-auto flex flex-wrap gap-2 border-t border-border pt-3">
+                  <button
+                    onClick={() => handleToggleActive(user)}
+                    className={`min-h-9 rounded-full px-3 text-xs font-medium ${
+                      user.attivo
+                        ? 'bg-emerald-500/10 text-emerald-600 ring-1 ring-inset ring-emerald-500/20 dark:text-emerald-400'
+                        : 'bg-destructive/10 text-destructive ring-1 ring-inset ring-destructive/20'
+                    }`}
+                  >
+                    {user.attivo ? 'Attivo' : 'Disattivato'}
+                  </button>
+                  <span className="flex-1" />
+                  <button
+                    onClick={() => openEditModal(user)}
+                    disabled={isCatAdminUser && user.ruolo !== 'operatore'}
+                    className="min-h-9 rounded-md border border-border px-3 text-xs font-medium text-foreground disabled:opacity-30"
+                  >
+                    Modifica
+                  </button>
+                  <button
+                    onClick={() => { setPasswordUserId(user.id); setShowPasswordModal(true); }}
+                    className="min-h-9 rounded-md border border-border px-3 text-xs font-medium text-foreground"
+                  >
+                    Password
+                  </button>
+                  <button
+                    onClick={() => handleDelete(user)}
+                    disabled={isCatAdminUser && user.ruolo !== 'operatore'}
+                    className="min-h-9 rounded-md border border-destructive/30 px-3 text-xs font-medium text-destructive disabled:opacity-30"
+                  >
+                    Elimina
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <div className="saas-card hidden overflow-hidden xl:block">
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="border-b border-border bg-muted/50">
@@ -293,18 +359,18 @@ export default function UsersPage() {
                 <tbody className="divide-y divide-border">
                   {users.map((user) => (
                     <tr key={user.id} className="transition-colors hover:bg-muted/40">
-                      <td className="whitespace-nowrap px-6 py-4">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <div>
                           <div className="text-sm font-medium text-foreground">{user.nome} {user.cognome}</div>
                           <div className="text-sm text-muted-foreground">@{user.username}</div>
                         </div>
                       </td>
                       {isPlatformAdminUser && (
-                        <td className="whitespace-nowrap px-6 py-4 text-sm text-muted-foreground">
+                        <td className="whitespace-nowrap px-3 py-3 text-sm text-muted-foreground">
                           {user.organizzazione || 'Piattaforma'}
                         </td>
                       )}
-                      <td className="whitespace-nowrap px-6 py-4">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <span className={`rounded-full px-2 py-1 text-xs font-medium ${
                           user.ruolo === 'admin' || user.ruolo === 'admin_cat'
                             ? 'bg-primary/10 text-primary ring-1 ring-inset ring-primary/20'
@@ -313,11 +379,11 @@ export default function UsersPage() {
                           {user.ruolo === 'admin_cat' ? 'admin CAT' : user.ruolo}
                         </span>
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-muted-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 text-sm text-muted-foreground">
                         <div>{user.email || '-'}</div>
                         <div>{user.telefono || '-'}</div>
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <button
                           onClick={() => handleToggleActive(user)}
                           className={`rounded-full px-2 py-1 text-xs font-medium ${
@@ -329,13 +395,13 @@ export default function UsersPage() {
                           {user.attivo ? 'Attivo' : 'Disattivato'}
                         </button>
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-sm text-muted-foreground">
+                      <td className="whitespace-nowrap px-3 py-3 text-sm text-muted-foreground">
                         {user.ultimo_accesso 
                           ? format(new Date(user.ultimo_accesso), 'dd/MM/yyyy HH:mm', { locale: it })
                           : 'Mai'
                         }
                       </td>
-                      <td className="whitespace-nowrap px-6 py-4 text-right text-sm font-medium">
+                      <td className="whitespace-nowrap px-3 py-3 text-right text-sm font-medium">
                         <div className="flex justify-end gap-2">
                           <button
                             onClick={() => openEditModal(user)}
@@ -374,6 +440,7 @@ export default function UsersPage() {
               </table>
             </div>
           </div>
+          </>
         )}
       </div>
 
