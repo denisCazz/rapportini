@@ -15,10 +15,31 @@ export interface RapportiniFilters {
   limit?: number;
 }
 
+export interface ScadenzaDashboard {
+  id: string;
+  data: string | null;
+  cliente: string;
+  citta: string;
+  telefono: string;
+  stufa: string;
+  tipoStufa: string;
+}
+
 export interface RapportiniSummary {
   total: number;
   pellet: number;
   legno: number;
+  /** Interventi con data nel mese corrente */
+  thisMonth: number;
+  /** Clienti distinti seguiti */
+  clienti: number;
+  /** Ultimi 6 mesi, mese in formato YYYY-MM */
+  monthly: Array<{ month: string; pellet: number; legno: number }>;
+  scadenze: {
+    prossime30: number;
+    scadute: number;
+    elenco: ScadenzaDashboard[];
+  };
 }
 
 export interface AdminStatisticsResponse {

@@ -24,7 +24,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const viewport: Viewport = {
-  themeColor: '#ea580c',
+  themeColor: '#d2232a',
   width: 'device-width',
   initialScale: 1,
   maximumScale: 5,

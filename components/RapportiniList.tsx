@@ -22,6 +22,8 @@ interface RapportiniListProps {
   onEdit?: (rapportino: Rapportino) => void;
   settings: AziendaSettings;
   showCreateAction?: boolean;
+  /** Dentro un'altra card (es. dashboard): niente titolo, filtri e riquadro proprio */
+  compact?: boolean;
 }
 
 export default function RapportiniList({
@@ -31,6 +33,7 @@ export default function RapportiniList({
   onEdit,
   settings,
   showCreateAction = false,
+  compact = false,
 }: RapportiniListProps) {
   const [selectedRapportino, setSelectedRapportino] = useState<Rapportino | null>(null);
   const [filter, setFilter] = useState<'all' | 'pellet' | 'legno'>('all');
@@ -142,11 +145,12 @@ export default function RapportiniList({
     <>
       <div
         className={cn(
-          'saas-card mb-6 p-4 sm:p-6 transition-opacity',
+          compact ? 'p-4 sm:p-5' : 'saas-card mb-6 p-4 sm:p-6',
+          'transition-opacity',
           loading && rapportini.length > 0 && 'pointer-events-none opacity-60'
         )}
       >
-        <div className="mb-4 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+        <div className={cn('mb-4 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center', compact && 'hidden')}>
           <div className="min-w-0">
             <h2 className="mb-0.5 font-heading text-lg font-bold text-foreground">
               Rapportini
@@ -208,7 +212,7 @@ export default function RapportiniList({
                   className="relative overflow-hidden rounded-lg border border-border bg-card transition-colors hover:border-primary/40"
                 >
                   <div
-                    className={`absolute top-0 left-0 h-full w-1 ${rapportino.intervento.tipoStufa === 'pellet' ? 'bg-orange-500' : 'bg-amber-600'}`}
+                    className={`absolute top-0 left-0 h-full w-1 ${rapportino.intervento.tipoStufa === 'pellet' ? 'bg-primary-500' : 'bg-zinc-600'}`}
                   />
                   <div className="relative pl-5 sm:pl-6">
                     <button
@@ -222,8 +226,8 @@ export default function RapportiniList({
                           <span
                             className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${
                               rapportino.intervento.tipoStufa === 'pellet'
-                                ? 'bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300'
-                                : 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300'
+                                ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300'
+                                : 'bg-zinc-100 text-zinc-800 dark:bg-zinc-900/30 dark:text-zinc-300'
                             }`}
                           >
                             {rapportino.intervento.tipoStufa === 'pellet' ? 'Pellet' : 'Legno'}

@@ -13,6 +13,7 @@ export { getAuthHeaders } from './api-helpers';
 export type {
   RapportiniFilters,
   RapportiniSummary,
+  ScadenzaDashboard,
   AdminStatisticsResponse,
   PaginatedResponse,
 } from './api-client/shared';

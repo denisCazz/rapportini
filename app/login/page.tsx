@@ -1,6 +1,7 @@
 ﻿'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import BrandLogo from '@/components/BrandLogo';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/lib/auth';
@@ -83,16 +84,7 @@ export default function LoginPage() {
           )}
 
           <div className="mb-8 text-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="EVA CALÒR"
-              className="mx-auto mb-4 h-16 w-auto max-w-full object-contain"
-              onError={(e) => {
-                const target = e.target as HTMLImageElement;
-                target.style.display = 'none';
-              }}
-            />
+            <BrandLogo className="mx-auto mb-4 h-16 w-auto max-w-full" />
             <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">Accedi a EVA CALÒR</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Inserisci le tue credenziali per continuare

@@ -1,6 +1,7 @@
 'use client';
 
 import { Suspense, useState, useEffect, useRef } from 'react';
+import BrandLogo from '@/components/BrandLogo';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -175,19 +176,7 @@ function RegisterPageContent() {
       <div className="relative z-10 flex flex-1 items-center justify-center p-6">
       <div className="saas-card w-full max-w-md p-8">
         <div className="text-center mb-8">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/logo.png"
-            alt="EVA CALÒR"
-            className="mx-auto mb-6 h-20 w-auto max-w-full object-contain"
-            onError={(e) => {
-              // Se il logo non esiste, mostra il fallback
-              const target = e.target as HTMLImageElement;
-              target.style.display = 'none';
-              const fallback = target.nextElementSibling as HTMLElement;
-              if (fallback) fallback.style.display = 'flex';
-            }}
-          />
+          <BrandLogo className="mx-auto mb-6 h-20 w-auto max-w-full" />
           <div className="mx-auto mb-6 flex h-32 w-32 items-center justify-center rounded-md bg-primary" style={{ display: 'none' }}>
             <span className="text-white font-bold text-5xl">E</span>
           </div>

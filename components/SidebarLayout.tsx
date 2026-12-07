@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useStoredSettings } from '@/lib/use-stored-settings';
 import { useHydrated } from '@/lib/use-hydrated';
+import BrandLogo from '@/components/BrandLogo';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AziendaSettings } from '@/types';
@@ -62,20 +63,20 @@ const navLinkClass = (active: boolean) =>
   cn(
     'group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all duration-200',
     active
-      ? 'bg-gradient-to-r from-primary/15 via-primary/10 to-transparent text-primary'
-      : 'text-muted-foreground hover:bg-white/55 hover:text-foreground dark:hover:bg-white/[0.06]'
+      ? 'bg-white/[0.08] text-white'
+      : 'text-zinc-400 hover:bg-white/[0.05] hover:text-white'
   );
 
 const navIconClass = (active: boolean) =>
   cn(
     'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-200',
     active
-      ? 'bg-primary text-primary-foreground shadow-sm'
-      : 'bg-white/60 text-muted-foreground group-hover:text-foreground dark:bg-white/[0.06]'
+      ? 'bg-primary text-white shadow-sm'
+      : 'bg-white/[0.06] text-zinc-400 group-hover:text-white'
   );
 
 const sectionLabelClass =
-  'mb-1 mt-5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/70 first:mt-0';
+  'mb-1 mt-5 px-3 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500 first:mt-0';
 
 export default function SidebarLayout({
   settings,
@@ -149,38 +150,15 @@ export default function SidebarLayout({
 
   const renderNavContent = ({ showCloseButton = false }: { showCloseButton?: boolean } = {}) => (
     <>
-      <div className="border-b border-white/30 px-4 py-4 dark:border-white/10">
+      <div className="border-b border-white/[0.06] px-4 py-4">
         <div className="flex items-center justify-between gap-3">
-          <Link href="/" className="flex min-w-0 flex-1 items-center gap-3" onClick={() => setMobileOpen(false)}>
-            {settings.logo ? (
-              // Logo aziendale (di solito orizzontale): mostrato per intero
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex h-12 items-center rounded-xl border border-white/50 bg-white px-3 shadow-sm dark:border-white/10">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={settings.logo}
-                    alt={settings.nomeAzienda || 'Logo aziendale'}
-                    className="h-9 w-full object-contain object-left"
-                  />
-                </span>
-                <span className="px-1 text-[11px] font-medium text-muted-foreground">Gestione rapportini</span>
-              </span>
-            ) : (
-              <>
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/50 bg-white shadow-sm dark:border-white/10">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src="/icons/brand-mark.png" alt="" className="h-9 w-9 object-contain" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-heading text-sm font-bold leading-tight text-foreground">
-                    {settings.nomeAzienda || 'EVA CALÒR'}
-                  </span>
-                  <span className="block truncate text-[11px] font-medium text-muted-foreground">
-                    Gestione rapportini
-                  </span>
-                </span>
-              </>
-            )}
+          <Link href="/" className="flex min-w-0 flex-1 flex-col gap-1.5" onClick={() => setMobileOpen(false)}>
+            <span className="flex h-16 items-center justify-center rounded-xl bg-white px-4 shadow-sm">
+              <BrandLogo src={settings.logo} alt={settings.nomeAzienda} className="h-12 w-full" />
+            </span>
+            <span className="px-1 text-[11px] font-medium uppercase tracking-[0.12em] text-zinc-500">
+              Gestione rapportini
+            </span>
           </Link>
           {showCloseButton && (
             <SheetClose
@@ -189,7 +167,7 @@ export default function SidebarLayout({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 shrink-0 text-muted-foreground"
+                  className="h-8 w-8 shrink-0 text-zinc-400 hover:bg-white/10 hover:text-white"
                   aria-label="Chiudi menu"
                 />
               }
@@ -267,7 +245,7 @@ export default function SidebarLayout({
       </nav>
 
       {(canCreateRapportini || onExportPDF) && (
-        <div className="space-y-2 border-t border-white/30 px-3 py-3 dark:border-white/10">
+        <div className="space-y-2 border-t border-white/[0.06] px-3 py-3">
           {canCreateRapportini && (
             <Link
               href="/rapportini/nuovo"
@@ -282,17 +260,17 @@ export default function SidebarLayout({
             </Link>
           )}
           {onExportPDF && (
-            <Button variant="outline" className="w-full" onClick={() => { setMobileOpen(false); onExportPDF(); }}>
+            <Button variant="ghost" className="w-full text-zinc-300 hover:bg-white/10 hover:text-white" onClick={() => { setMobileOpen(false); onExportPDF(); }}>
               Esporta PDF
             </Button>
           )}
         </div>
       )}
 
-      <div className="border-t border-white/30 p-3 space-y-2 dark:border-white/10">
+      <div className="space-y-2 border-t border-white/[0.06] p-3">
         <InstallPWAButton />
 
-        <Button variant="outline" className="w-full justify-center gap-2" onClick={toggleDarkMode}>
+        <Button variant="ghost" className="w-full justify-center gap-2 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={toggleDarkMode}>
           {darkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           {darkMode ? 'Tema scuro' : 'Tema chiaro'}
         </Button>
@@ -300,21 +278,21 @@ export default function SidebarLayout({
         <Link
           href="/utente"
           onClick={() => setMobileOpen(false)}
-          className="flex items-center gap-3 rounded-xl border border-white/40 bg-white/40 p-2 backdrop-blur-sm transition-colors hover:bg-white/65 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
+          className="flex items-center gap-3 rounded-xl bg-white/[0.04] p-2 transition-colors hover:bg-white/[0.08]"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-primary to-primary-700 font-heading text-xs font-bold text-primary-foreground shadow-sm">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary font-heading text-xs font-bold text-white">
             {user?.nome?.charAt(0)}{user?.cognome?.charAt(0)}
           </div>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-foreground">
+            <p className="truncate text-sm font-medium text-white">
               {user?.nome} {user?.cognome}
             </p>
-            <p className="text-xs capitalize text-muted-foreground">{user?.ruolo}</p>
+            <p className="text-xs capitalize text-zinc-500">{user?.ruolo}</p>
           </div>
         </Link>
 
         {onLogout && (
-          <Button variant="outline" className="w-full justify-center gap-2 text-destructive hover:text-destructive" onClick={onLogout}>
+          <Button variant="ghost" className="w-full justify-center gap-2 text-zinc-400 hover:bg-white/10 hover:text-white" onClick={onLogout}>
             <LogOut className="h-4 w-4" />
             Esci
           </Button>
@@ -325,7 +303,7 @@ export default function SidebarLayout({
 
   return (
     <div className="app-shell">
-      <aside className="glass-panel fixed left-0 top-0 z-20 hidden h-screen w-64 flex-col border-y-0 border-l-0 border-r lg:flex">
+      <aside className="fixed left-0 top-0 z-20 hidden h-screen w-64 flex-col bg-zinc-950 text-zinc-100 lg:flex">
         {renderNavContent()}
       </aside>
 
@@ -333,7 +311,7 @@ export default function SidebarLayout({
         <SheetContent
           side="left"
           showCloseButton={false}
-          className="glass-panel w-[min(88vw,320px)] gap-0 border-y-0 border-l-0 border-r p-0 lg:hidden !bg-[rgba(255,255,255,0.24)] dark:!bg-[rgba(255,255,255,0.05)]"
+          className="w-[min(88vw,320px)] gap-0 border-0 !bg-zinc-950 p-0 text-zinc-100 lg:hidden"
         >
           <div className="flex h-full max-h-[100dvh] flex-col overflow-y-auto">
             {renderNavContent({ showCloseButton: true })}
@@ -342,7 +320,7 @@ export default function SidebarLayout({
       </Sheet>
 
       <div className="relative z-10 flex min-h-screen flex-col">
-        <header className="glass-panel sticky top-0 z-30 border-x-0 border-t-0 border-b">
+        <header className="sticky top-0 z-30 border-b border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/80">
           <div className="flex items-center gap-3 px-4 py-3.5 sm:px-6 lg:pl-72">
             <Button
               type="button"

@@ -4,41 +4,112 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { format } from 'date-fns';
+import { it } from 'date-fns/locale';
+import {
+  ArrowRight,
+  CalendarClock,
+  CalendarDays,
+  FileText,
+  Phone,
+  Plus,
+  Users,
+} from 'lucide-react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Rapportino } from '@/types';
 import { useAuthGuard } from '@/lib/use-auth-guard';
 import { useSettings } from '@/lib/useSettings';
 import { auth } from '@/lib/auth';
-import { api } from '@/lib/api';
+import { api, type RapportiniSummary } from '@/lib/api';
 import RapportiniList from '@/components/RapportiniList';
 import SidebarLayout from '@/components/SidebarLayout';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import ErrorBanner from '@/components/ui/ErrorBanner';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { Flame, Trees, FileText, Plus, Search } from 'lucide-react';
-import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts';
-import { ChartGradients, ChartTooltip } from '@/components/charts/chartTheme';
+import { CHART_PALETTE, ChartTooltip } from '@/components/charts/chartTheme';
 
-const RECENT_LIMIT = 10;
+const RECENT_LIMIT = 8;
 
-const glassCardClass =
-  'border-white/40 bg-card/60 ring-white/20 backdrop-blur-xl backdrop-saturate-150 transition-shadow duration-300 hover:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.25)] dark:border-white/10 dark:bg-white/[0.06] dark:ring-white/10';
+const EMPTY_SUMMARY: RapportiniSummary = {
+  total: 0,
+  pellet: 0,
+  legno: 0,
+  thisMonth: 0,
+  clienti: 0,
+  monthly: [],
+  scadenze: { prossime30: 0, scadute: 0, elenco: [] },
+};
+
+const cardClass = 'rounded-xl border border-border bg-card shadow-[0_1px_2px_rgba(16,24,40,0.04)]';
+
+function KpiCard({
+  label,
+  value,
+  hint,
+  icon: Icon,
+  accent = false,
+}: {
+  label: string;
+  value: number;
+  hint?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  accent?: boolean;
+}) {
+  return (
+    <div className={cn(cardClass, 'p-4 sm:p-5')}>
+      <div className="flex items-start justify-between gap-2">
+        <p className="text-xs font-medium text-muted-foreground sm:text-sm">{label}</p>
+        <span
+          className={cn(
+            'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg sm:h-9 sm:w-9',
+            accent ? 'bg-primary text-white' : 'bg-zinc-900 text-white dark:bg-white/10'
+          )}
+        >
+          <Icon className="h-4 w-4" />
+        </span>
+      </div>
+      <p className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground sm:mt-3 sm:text-3xl">{value}</p>
+      {hint && <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground sm:text-xs">{hint}</p>}
+    </div>
+  );
+}
+
+function SharePill({ label, value, total, color }: { label: string; value: number; total: number; color: string }) {
+  const share = total > 0 ? Math.round((value / total) * 100) : 0;
+  return (
+    <div>
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="flex items-center gap-2 font-medium text-foreground">
+          <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: color }} />
+          {label}
+        </span>
+        <span className="tabular-nums text-muted-foreground">
+          <span className="font-semibold text-foreground">{value}</span> · {share}%
+        </span>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
+        <div className="h-full rounded-full" style={{ width: `${share}%`, backgroundColor: color }} />
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const router = useRouter();
   const [rapportini, setRapportini] = useState<Rapportino[]>([]);
-  const [summary, setSummary] = useState({ total: 0, pellet: 0, legno: 0 });
+  const [summary, setSummary] = useState<RapportiniSummary>(EMPTY_SUMMARY);
   const isAuthenticated = useAuthGuard();
   const { settings } = useSettings(isAuthenticated);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
   const loadRapportini = useCallback(
     () =>
       Promise.all([api.getRapportini({ limit: RECENT_LIMIT }), api.getRapportiniSummary()])
         .then(([data, kpiData]) => {
           setRapportini(data);
-          setSummary(kpiData);
+          setSummary({ ...EMPTY_SUMMARY, ...kpiData });
           setError(null);
         })
         .catch((err: unknown) => {
@@ -63,9 +134,9 @@ export default function Home() {
     try {
       await api.deleteRapportino(id);
       toast.success('Rapportino eliminato');
-      loadRapportini();
+      void loadRapportini();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : 'Errore nell\'eliminazione del rapportino');
+      toast.error(err instanceof Error ? err.message : "Errore nell'eliminazione del rapportino");
     }
   };
 
@@ -81,7 +152,7 @@ export default function Home() {
       toast.success('Esportazione completata');
     } catch (error: unknown) {
       console.error('Error exporting PDFs:', error);
-      toast.error(error instanceof Error ? error.message : 'Errore durante l\'esportazione dei PDF');
+      toast.error(error instanceof Error ? error.message : "Errore durante l'esportazione dei PDF");
     }
   };
 
@@ -90,224 +161,210 @@ export default function Home() {
     router.push('/login');
   };
 
-  const canCreateRapportini = auth.canCreateRapportini();
-  const canEditRapportini = canCreateRapportini || auth.isAdmin();
-
-  const kpi = summary;
-
-  const pieData = useMemo(
-    () => [
-      { name: 'Pellet', value: kpi.pellet, fill: 'url(#grad-pellet)', dot: '#f97316' },
-      { name: 'Legna', value: kpi.legno, fill: 'url(#grad-legno)', dot: '#b45309' },
-    ],
-    [kpi.pellet, kpi.legno]
+  const trend = useMemo(
+    () =>
+      summary.monthly.map((m) => ({
+        ...m,
+        label: format(new Date(`${m.month}-01T12:00:00`), 'MMM', { locale: it }),
+      })),
+    [summary.monthly]
   );
-  const pieSlices = useMemo(() => pieData.filter((d) => d.value > 0), [pieData]);
-
-  const pelletShare = kpi.total > 0 ? Math.round((kpi.pellet / kpi.total) * 100) : 0;
-  const legnoShare = kpi.total > 0 ? Math.round((kpi.legno / kpi.total) * 100) : 0;
 
   if (!isAuthenticated) {
     return null;
   }
 
-  return (
-    <>
-      <SidebarLayout
-        settings={settings}
-        pageTitle="Dashboard"
-        onLogout={handleLogout}
-        onExportPDF={handleExportPDFs}
-      >
-        {error && <ErrorBanner message={error} onRetry={reloadRapportini} />}
+  const user = auth.getUser();
+  const canCreateRapportini = auth.canCreateRapportini();
+  const canEditRapportini = canCreateRapportini || auth.isAdmin();
+  const today = format(new Date(), "EEEE d MMMM", { locale: it });
 
-        {loading ? (
-          <div className="space-y-6">
-            <div className="grid gap-4 md:grid-cols-3">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <Card key={i}>
-                  <CardHeader className="pb-2">
-                    <Skeleton className="h-4 w-32" />
-                  </CardHeader>
-                  <CardContent>
-                    <Skeleton className="h-9 w-16" />
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <Card>
-              <CardContent className="pt-6">
-                <Skeleton className="mx-auto h-[200px] w-full max-w-xs rounded-full" />
-              </CardContent>
-            </Card>
+  return (
+    <SidebarLayout settings={settings} pageTitle="Dashboard" onLogout={handleLogout} onExportPDF={handleExportPDFs}>
+      {error && <ErrorBanner message={error} onRetry={reloadRapportini} />}
+
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-sm capitalize text-muted-foreground">{today}</p>
+          <h2 className="mt-1 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            Ciao{user?.nome ? `, ${user.nome}` : ''}
+          </h2>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Link href="/rapportini" className={cn(buttonVariants({ variant: 'outline' }), 'justify-center gap-2')}>
+            <FileText className="h-4 w-4" />
+            Tutti i rapportini
+          </Link>
+          {canCreateRapportini && (
+            <Link href="/rapportini/nuovo" className={cn(buttonVariants({ variant: 'default' }), 'justify-center gap-2')}>
+              <Plus className="h-4 w-4" />
+              Nuovo rapportino
+            </Link>
+          )}
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            {Array.from({ length: 4 }).map((_, i) => (
+              <Skeleton key={i} className="h-[118px] rounded-xl" />
+            ))}
           </div>
-        ) : (
-          <div className="space-y-6">
-            {canCreateRapportini && (
-              <div className="relative overflow-hidden rounded-2xl border border-white/40 bg-gradient-to-br from-primary/20 via-primary/5 to-white/10 p-6 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.18)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:from-primary/25 dark:via-white/[0.04] dark:to-white/[0.02] sm:p-8">
-                <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-primary/30 blur-3xl" aria-hidden />
-                <div className="pointer-events-none absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-amber-400/20 blur-3xl" aria-hidden />
-                <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="max-w-xl">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Azione rapida</p>
-                    <h2 className="mt-1 font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">Nuovo rapportino</h2>
-                    <p className="mt-2 text-sm text-muted-foreground">
-                      Compila e invia un nuovo rapportino di intervento in pochi passaggi.
-                    </p>
-                  </div>
-                  <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center">
-                    <Link
-                      href="/rapportini/nuovo"
-                      className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'w-full justify-center gap-2 sm:w-auto')}
-                    >
-                      <Plus className="h-5 w-5" />
-                      Nuovo rapportino
-                    </Link>
-                    <Link
-                      href="/rapportini"
-                      className={cn(buttonVariants({ variant: 'outline', size: 'lg' }), 'w-full justify-center gap-2 sm:w-auto')}
-                    >
-                      <Search className="h-4 w-4" />
-                      Cerca rapportini
-                    </Link>
-                  </div>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Skeleton className="h-[300px] rounded-xl lg:col-span-2" />
+            <Skeleton className="h-[300px] rounded-xl" />
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+            <KpiCard label="Rapportini totali" value={summary.total} hint="Da sempre" icon={FileText} accent />
+            <KpiCard
+              label="Questo mese"
+              value={summary.thisMonth}
+              hint={format(new Date(), 'MMMM yyyy', { locale: it })}
+              icon={CalendarDays}
+            />
+            <KpiCard label="Clienti seguiti" value={summary.clienti} hint="Con almeno un intervento" icon={Users} />
+            <KpiCard
+              label="Manutenzioni in arrivo"
+              value={summary.scadenze.prossime30}
+              hint={
+                summary.scadenze.scadute > 0
+                  ? `Prossimi 30 giorni · ${summary.scadenze.scadute} scadute`
+                  : 'Prossimi 30 giorni'
+              }
+              icon={CalendarClock}
+            />
+          </div>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <section className={cn(cardClass, 'p-5 lg:col-span-2')}>
+              <div className="mb-4 flex items-center justify-between">
+                <div>
+                  <h3 className="font-heading text-base font-semibold text-foreground">Interventi per mese</h3>
+                  <p className="text-xs text-muted-foreground">Ultimi 6 mesi</p>
+                </div>
+                <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: CHART_PALETTE.pellet }} />
+                    Pellet
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: CHART_PALETTE.legno }} />
+                    Legna
+                  </span>
                 </div>
               </div>
-            )}
-            <div className="grid gap-4 md:grid-cols-3">
-              <Card className={glassCardClass}>
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">Rapportini totali</CardTitle>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary-600 ring-1 ring-inset ring-primary/20">
-                    <FileText className="h-4 w-4" aria-hidden />
-                  </span>
-                </CardHeader>
-                <CardContent>
-                  <p className="font-heading text-3xl font-bold tracking-tight text-foreground">{kpi.total}</p>
-                  <p className="text-xs text-muted-foreground mt-1">Tutti i rapportini registrati</p>
-                </CardContent>
-              </Card>
-              <Card className={glassCardClass}>
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">Pellet</CardTitle>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-orange-500/10 text-orange-500 ring-1 ring-inset ring-orange-500/20">
-                    <Flame className="h-4 w-4" aria-hidden />
-                  </span>
-                </CardHeader>
-                <CardContent>
-                  <p className="font-heading text-3xl font-bold tracking-tight">{kpi.pellet}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{pelletShare}% del totale</p>
-                </CardContent>
-              </Card>
-              <Card className={glassCardClass}>
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">Legna</CardTitle>
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-amber-800/10 text-amber-800 ring-1 ring-inset ring-amber-800/20 dark:text-amber-600">
-                    <Trees className="h-4 w-4" aria-hidden />
-                  </span>
-                </CardHeader>
-                <CardContent>
-                  <p className="font-heading text-3xl font-bold tracking-tight">{kpi.legno}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">{legnoShare}% del totale</p>
-                </CardContent>
-              </Card>
-            </div>
-            <Card className={glassCardClass}>
-              <CardHeader className="pb-0">
-                <CardTitle className="font-heading text-base font-semibold text-foreground">Distribuzione tipologia</CardTitle>
-                <p className="text-sm text-muted-foreground">Pellet e legna sul totale dei rapportini</p>
-              </CardHeader>
-              <CardContent className="pt-4">
-                {kpi.total === 0 ? (
-                  <p className="py-12 text-center text-sm text-muted-foreground">Nessun dato da mostrare</p>
-                ) : (
-                  <div className="grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                    <div className="relative mx-auto h-[220px] w-full max-w-[260px]">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                          <ChartGradients />
-                          <Pie
-                            data={pieSlices}
-                            dataKey="value"
-                            nameKey="name"
-                            innerRadius={64}
-                            outerRadius={92}
-                            paddingAngle={pieSlices.length > 1 ? 3 : 0}
-                            cornerRadius={8}
-                            stroke="none"
-                          >
-                            {pieSlices.map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={entry.fill} />
-                            ))}
-                          </Pie>
-                          <Tooltip content={<ChartTooltip />} />
-                        </PieChart>
-                      </ResponsiveContainer>
-                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                        <span className="font-heading text-3xl font-bold tracking-tight text-foreground">{kpi.total}</span>
-                        <span className="text-xs font-medium text-muted-foreground">totale</span>
-                      </div>
-                    </div>
-                    <div className="space-y-3">
-                      {pieData.map((entry) => {
-                        const share = kpi.total > 0 ? Math.round((entry.value / kpi.total) * 100) : 0;
-                        return (
-                          <div key={entry.name} className="rounded-xl border border-white/40 bg-white/40 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-                            <div className="flex items-center justify-between">
-                              <span className="flex items-center gap-2 text-sm font-medium text-foreground">
-                                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.dot }} />
-                                {entry.name}
-                              </span>
-                              <span className="font-heading text-sm font-bold text-foreground">{entry.value}</span>
-                            </div>
-                            <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-black/5 dark:bg-white/10">
-                              <div className="h-full rounded-full" style={{ width: `${share}%`, backgroundColor: entry.dot }} />
-                            </div>
-                            <p className="mt-1 text-xs text-muted-foreground">{share}% del totale</p>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-            <div className="saas-card flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="font-heading text-lg font-bold text-foreground">Rapportini recenti</h2>
-                <p className="mt-0.5 text-sm text-muted-foreground">Ultimi {rapportini.length} rapportini registrati</p>
+              <div className="h-[240px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={trend} barCategoryGap="30%">
+                    <CartesianGrid vertical={false} stroke="var(--border)" />
+                    <XAxis
+                      dataKey="label"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                    />
+                    <YAxis
+                      allowDecimals={false}
+                      tickLine={false}
+                      axisLine={false}
+                      width={28}
+                      tick={{ fill: 'var(--muted-foreground)', fontSize: 12 }}
+                    />
+                    <Tooltip content={<ChartTooltip />} cursor={{ fill: 'var(--muted)' }} />
+                    <Bar dataKey="pellet" name="Pellet" stackId="a" fill={CHART_PALETTE.pellet} />
+                    <Bar dataKey="legno" name="Legna" stackId="a" fill={CHART_PALETTE.legno} radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
               </div>
-              <Link
-                href="/rapportini"
-                className="inline-flex items-center justify-center gap-2 rounded-md border border-white/40 bg-white/40 px-4 py-2 text-sm font-medium text-foreground backdrop-blur-sm transition-colors hover:bg-white/70 dark:border-white/10 dark:bg-white/5 dark:hover:bg-white/10"
-              >
-                <svg className="h-4 w-4 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-                Cerca tutti i rapportini
+            </section>
+
+            <section className={cn(cardClass, 'flex flex-col p-5')}>
+              <h3 className="font-heading text-base font-semibold text-foreground">Tipologia stufe</h3>
+              <p className="text-xs text-muted-foreground">Su {summary.total} rapportini</p>
+              <div className="mt-6 space-y-5">
+                <SharePill label="Pellet" value={summary.pellet} total={summary.total} color={CHART_PALETTE.pellet} />
+                <SharePill label="Legna" value={summary.legno} total={summary.total} color={CHART_PALETTE.legno} />
+              </div>
+              <div className="mt-auto pt-6">
+                <Link
+                  href="/rapportini"
+                  className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline"
+                >
+                  Filtra i rapportini
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </section>
+          </div>
+
+          <section className={cn(cardClass, 'p-5')}>
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="font-heading text-base font-semibold text-foreground">Prossime manutenzioni</h3>
+                <p className="text-xs text-muted-foreground">Prossimo intervento previsto entro 30 giorni</p>
+              </div>
+            </div>
+            {summary.scadenze.elenco.length === 0 ? (
+              <p className="py-6 text-center text-sm text-muted-foreground">Nessuna manutenzione nei prossimi 30 giorni</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {summary.scadenze.elenco.map((s) => (
+                  <li key={s.id} className="flex items-center gap-4 py-3">
+                    <div className="flex w-14 shrink-0 flex-col items-center rounded-lg bg-muted py-1.5">
+                      <span className="text-[11px] font-medium uppercase text-muted-foreground">
+                        {s.data ? format(new Date(`${s.data}T12:00:00`), 'MMM', { locale: it }) : '—'}
+                      </span>
+                      <span className="font-heading text-lg font-bold leading-none text-foreground">
+                        {s.data ? format(new Date(`${s.data}T12:00:00`), 'd') : ''}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-foreground">{s.cliente}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {[s.citta, s.stufa].filter(Boolean).join(' · ')}
+                      </p>
+                    </div>
+                    {s.telefono && (
+                      <a
+                        href={`tel:${s.telefono.replace(/\s/g, '')}`}
+                        className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'shrink-0 gap-1.5')}
+                      >
+                        <Phone className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Chiama</span>
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className={cn(cardClass, 'overflow-hidden')}>
+            <div className="flex items-center justify-between border-b border-border px-5 py-4">
+              <div>
+                <h3 className="font-heading text-base font-semibold text-foreground">Ultimi rapportini</h3>
+                <p className="text-xs text-muted-foreground">Gli ultimi {Math.min(rapportini.length, RECENT_LIMIT)} registrati</p>
+              </div>
+              <Link href="/rapportini" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+                Vedi tutti
+                <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
-            <div className="saas-card overflow-hidden">
-              <RapportiniList
-                rapportini={rapportini}
-                onDelete={handleDeleteRapportino}
-                onEdit={canEditRapportini ? (r) => router.push(`/rapportini/modifica/${r.id}`) : undefined}
-                settings={settings}
-                showCreateAction={canCreateRapportini}
-              />
-            </div>
-          </div>
-        )}
-
-        <footer className="mt-16 border-t border-surface-200 py-6 dark:border-surface-800">
-          <div className="flex flex-col items-center gap-2 text-center text-sm text-surface-500 dark:text-surface-400 sm:flex-row sm:justify-between">
-            <p className="text-xs font-medium">© {new Date().getFullYear()} {settings.nomeAzienda || 'EVA CALÒR'}</p>
-            <Link href="/privacy" className="text-xs text-primary-600 hover:underline dark:text-primary-400">
-              Privacy Policy
-            </Link>
-          </div>
-        </footer>
-      </SidebarLayout>
-    </>
+            <RapportiniList
+              rapportini={rapportini}
+              onDelete={handleDeleteRapportino}
+              onEdit={canEditRapportini ? (r) => router.push(`/rapportini/modifica/${r.id}`) : undefined}
+              settings={settings}
+              showCreateAction={canCreateRapportini}
+              compact
+            />
+          </section>
+        </div>
+      )}
+    </SidebarLayout>
   );
 }

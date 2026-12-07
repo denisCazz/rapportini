@@ -4,6 +4,7 @@ import { Rapportino, RapportinoImmagine, AziendaSettings } from '@/types';
 import { format } from 'date-fns';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
+import BrandLogo from '@/components/BrandLogo';
 import { api } from '@/lib/api';
 import { downloadPDF } from '@/lib/pdfGenerator';
 import CondizioniGaranziaSection from '@/components/rapportino/CondizioniGaranziaSection';
@@ -80,13 +81,7 @@ export default function RapportinoDetail({ rapportino, settings, onClose, onEdit
         <div className="p-5 sm:p-8 print:p-8">
           <div className="mb-6 flex flex-col items-start justify-between gap-4 border-b border-border pb-4 dark:border-border sm:mb-8 sm:flex-row sm:items-center sm:pb-6 print:border-border">
             <div className="flex flex-1 items-center gap-3 sm:gap-4">
-              {settings.logo ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={settings.logo} alt={settings.nomeAzienda || 'Logo'} className="h-12 w-auto object-contain sm:h-16 print:h-20" />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src="/logo.png" alt={settings.nomeAzienda || 'Logo'} className="h-12 w-auto object-contain sm:h-16 print:h-20" />
-              )}
+              <BrandLogo src={settings.logo} alt={settings.nomeAzienda} className="h-12 w-auto sm:h-16 print:h-20" />
               <div>
                 <h1 className="font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl print:text-3xl">
                   {settings.nomeAzienda || 'EVA CALÒR'}

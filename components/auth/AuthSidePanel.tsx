@@ -1,21 +1,16 @@
 'use client';
 
 import { FileText, Users, BarChart3 } from 'lucide-react';
+import BrandLogo from '@/components/BrandLogo';
 
 export default function AuthSidePanel() {
   return (
-    <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-primary-600 via-primary-700 to-primary-900 p-10 text-white lg:flex lg:w-[40%]">
-      <div className="pointer-events-none absolute -right-20 -top-20 h-72 w-72 rounded-full bg-white/10 blur-3xl" aria-hidden />
-      <div className="pointer-events-none absolute -bottom-24 -left-16 h-72 w-72 rounded-full bg-amber-400/15 blur-3xl" aria-hidden />
-      <div className="relative z-10 space-y-8">
+    <div className="relative hidden flex-col justify-between overflow-hidden bg-zinc-950 p-10 text-white lg:flex lg:w-[40%]">
+      <div className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-primary/25 blur-3xl" aria-hidden />
+            <div className="relative z-10 space-y-8">
         <div>
           <div className="mb-6 inline-flex items-center justify-center rounded-2xl bg-white/95 px-4 py-3 shadow-lg ring-1 ring-white/40">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/logo.png"
-              alt="EVA CALÒR"
-              className="h-12 w-auto max-w-full object-contain"
-            />
+            <BrandLogo className="h-12 w-auto max-w-full" />
           </div>
           <h2 className="mt-2 font-heading text-2xl font-bold leading-snug tracking-tight">
             Gestione rapportini d&apos;intervento per stufe pellet e legna

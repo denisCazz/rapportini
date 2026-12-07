@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
           <p>Ciao ${escapeHtml(utente.nome || 'Utente')},</p>
           <p>Hai richiesto di reimpostare la password per il tuo account Bitora.</p>
           <p>Clicca sul link qui sotto per impostare una nuova password (valido per 1 ora):</p>
-          <p><a href="${escapeHtml(resetUrl)}" style="display: inline-block; padding: 12px 24px; background: #f97316; color: white; text-decoration: none; border-radius: 8px;">Reimposta password</a></p>
+          <p><a href="${escapeHtml(resetUrl)}" style="display: inline-block; padding: 12px 24px; background: #d2232a; color: white; text-decoration: none; border-radius: 8px;">Reimposta password</a></p>
           <p>Se non hai richiesto tu questa operazione, ignora questa email.</p>
           <p style="color: #666; font-size: 12px;">Link diretto: ${escapeHtml(resetUrl)}</p>
         </div>

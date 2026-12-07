@@ -71,7 +71,7 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
   <title>Conferma Intervento</title>
 </head>
 <body style="font-family: Arial, sans-serif; line-height: 1.6; color: #333; max-width: 600px; margin: 0 auto; padding: 20px;">
-  <div style="background: linear-gradient(135deg, #f97316, #ea580c); padding: 20px; border-radius: 10px 10px 0 0;">
+  <div style="background: linear-gradient(135deg, #d2232a, #b01b21); padding: 20px; border-radius: 10px 10px 0 0;">
     <h1 style="color: white; margin: 0; font-size: 24px;">${e(aziendaNome)}</h1>
     <p style="color: rgba(255,255,255,0.9); margin: 5px 0 0 0;">Conferma Intervento Tecnico</p>
   </div>
@@ -82,7 +82,7 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
     <p>Le confermiamo che in data <strong>${dataIntervento}</strong> alle ore <strong>${e(rapportino.intervento.ora)}</strong> è stato effettuato un intervento tecnico presso il Suo indirizzo.</p>
     
     <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
-      <h3 style="margin-top: 0; color: #f97316;">Dettagli Intervento</h3>
+      <h3 style="margin-top: 0; color: #d2232a;">Dettagli Intervento</h3>
       <table style="width: 100%; border-collapse: collapse;">
         <tr>
           <td style="padding: 8px 0; border-bottom: 1px solid #f3f4f6;"><strong>Tipo Stufa:</strong></td>
@@ -108,13 +108,13 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
     </div>
     
     <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
-      <h3 style="margin-top: 0; color: #f97316;">Descrizione Lavoro</h3>
+      <h3 style="margin-top: 0; color: #d2232a;">Descrizione Lavoro</h3>
       <p style="margin: 0; white-space: pre-line;">${escapeHtmlMultiline(rapportino.intervento.descrizione)}</p>
     </div>
     
     ${rapportino.intervento.materialiUtilizzati ? `
     <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
-      <h3 style="margin-top: 0; color: #f97316;">Materiali Utilizzati</h3>
+      <h3 style="margin-top: 0; color: #d2232a;">Materiali Utilizzati</h3>
       <p style="margin: 0;">${escapeHtmlMultiline(rapportino.intervento.materialiUtilizzati)}</p>
     </div>
     ` : ''}
@@ -128,13 +128,13 @@ export function getInterventoEmailTemplate(rapportino: Rapportino, aziendaNome: 
 
     ${rapportino.immagini && rapportino.immagini.length > 0 ? `
     <div style="background: white; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid #e5e7eb;">
-      <h3 style="margin-top: 0; color: #f97316;">Foto intervento</h3>
+      <h3 style="margin-top: 0; color: #d2232a;">Foto intervento</h3>
       <p style="margin: 0 0 10px 0;">${rapportino.immagini.length} ${rapportino.immagini.length === 1 ? 'foto disponibile' : 'foto disponibili'}:</p>
       <ul style="margin: 0; padding-left: 18px;">
         ${rapportino.immagini.map((img, index) => {
           const label = img.caption?.trim() || `Foto ${index + 1}`;
           const url = img.url || buildRapportinoImmagineUrl(rapportino.id, img.id);
-          return `<li style="margin-bottom: 6px;"><a href="${safeHref(url)}" style="color: #ea580c;">${e(label)}</a></li>`;
+          return `<li style="margin-bottom: 6px;"><a href="${safeHref(url)}" style="color: #d2232a;">${e(label)}</a></li>`;
         }).join('')}
       </ul>
       <p style="margin: 10px 0 0 0; font-size: 12px; color: #6b7280;">I link alle foto richiedono accesso al portale aziendale.</p>

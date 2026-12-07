@@ -37,7 +37,7 @@ export const generatePDF = async (rapportino: Rapportino, settings: AziendaSetti
 
   // Colori
   /* Tema brace / arancio Bitora (#E25822 ≈) */
-  const primaryColor = [226, 88, 12];
+  const primaryColor = [210, 35, 42]; // rosso EVA CALÒR #D2232A
   const darkGray = [30, 30, 30];
   const mediumGray = [100, 100, 100];
   const lightGray = [200, 200, 200];

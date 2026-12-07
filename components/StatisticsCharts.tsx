@@ -74,6 +74,7 @@ export default function StatisticsCharts({ data, trendMensile = [] }: Statistics
       { name: 'Legno', value: totalLegno, color: CHART_COLORS.legno },
     ];
   }, [data]);
+  const pieSlices = useMemo(() => pieData.filter((d) => d.value > 0), [pieData]);
 
   // Dati per grafico tipi intervento
   const interventoData = useMemo(() => {
@@ -147,18 +148,20 @@ export default function StatisticsCharts({ data, trendMensile = [] }: Statistics
             <PieChart>
               <ChartGradients />
               <Pie
-                data={pieData}
+                data={pieSlices}
                 cx="50%"
                 cy="50%"
                 innerRadius={62}
                 outerRadius={100}
-                paddingAngle={pieData.filter((d) => d.value > 0).length > 1 ? 3 : 0}
-                cornerRadius={8}
+                paddingAngle={pieSlices.length > 1 ? 3 : 0}
+                cornerRadius={pieSlices.length > 1 ? 8 : 0}
                 stroke="none"
                 dataKey="value"
               >
-                <Cell fill="url(#grad-pellet)" />
-                <Cell fill="url(#grad-legno)" />
+                {/* Fette a zero escluse: con un valore nullo Recharts non disegnava il grafico */}
+                {pieSlices.map((slice) => (
+                  <Cell key={slice.name} fill={slice.name === 'Pellet' ? 'url(#grad-pellet)' : 'url(#grad-legno)'} />
+                ))}
               </Pie>
               <Tooltip content={<ChartTooltip />} />
             </PieChart>

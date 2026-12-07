@@ -246,9 +246,9 @@ export default function AdminPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Stufe Pellet</p>
-                <p className="mt-1 font-heading text-3xl font-bold tracking-tight text-orange-600">{totalPellet}</p>
+                <p className="mt-1 font-heading text-3xl font-bold tracking-tight text-primary-600">{totalPellet}</p>
               </div>
-              <div className="rounded-lg bg-orange-500/10 p-3 text-orange-600 ring-1 ring-inset ring-orange-500/20 dark:text-orange-400">
+              <div className="rounded-lg bg-primary-500/10 p-3 text-primary-600 ring-1 ring-inset ring-primary-500/20 dark:text-primary-400">
                 <span className="text-sm font-medium">Pellet</span>
               </div>
             </div>
@@ -258,9 +258,9 @@ export default function AdminPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Stufe Legno</p>
-                <p className="mt-1 font-heading text-3xl font-bold tracking-tight text-amber-700">{totalLegno}</p>
+                <p className="mt-1 font-heading text-3xl font-bold tracking-tight text-zinc-700">{totalLegno}</p>
               </div>
-              <div className="rounded-lg bg-amber-800/10 p-3 text-amber-800 ring-1 ring-inset ring-amber-800/20 dark:text-amber-500">
+              <div className="rounded-lg bg-zinc-800/10 p-3 text-zinc-800 ring-1 ring-inset ring-zinc-800/20 dark:text-zinc-500">
                 <span className="text-sm font-medium">Legno</span>
               </div>
             </div>
@@ -404,10 +404,10 @@ export default function AdminPage() {
                         <p className="text-xs text-muted-foreground">Rapportini</p>
                       </div>
                       <div className="flex gap-2">
-                        <div className="px-3 py-1 bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-200 rounded-full text-sm font-medium">
+                        <div className="px-3 py-1 bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200 rounded-full text-sm font-medium">
                           🔥 {stat.statistiche.pellet}
                         </div>
-                        <div className="px-3 py-1 bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200 rounded-full text-sm font-medium">
+                        <div className="px-3 py-1 bg-zinc-100 dark:bg-zinc-900/30 text-zinc-800 dark:text-zinc-200 rounded-full text-sm font-medium">
                           🪵 {stat.statistiche.legno}
                         </div>
                       </div>
@@ -493,8 +493,8 @@ export default function AdminPage() {
                                 <span
                                   className={`px-2 py-1 rounded text-xs font-medium ${
                                     rapportino.tipoStufa === 'pellet'
-                                      ? 'bg-orange-100 dark:bg-orange-900/30 text-orange-800 dark:text-orange-200'
-                                      : 'bg-amber-100 dark:bg-amber-900/30 text-amber-800 dark:text-amber-200'
+                                      ? 'bg-primary-100 dark:bg-primary-900/30 text-primary-800 dark:text-primary-200'
+                                      : 'bg-zinc-100 dark:bg-zinc-900/30 text-zinc-800 dark:text-zinc-200'
                                   }`}
                                 >
                                   {rapportino.tipoStufa === 'pellet' ? '🔥 Pellet' : '🪵 Legno'}

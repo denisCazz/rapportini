@@ -271,13 +271,13 @@ export default function AdminClientiPage() {
                 <div>
                   <p className="text-sm text-muted-foreground">Stufe pellet / legno</p>
                   <p className="mt-1 font-heading text-3xl font-bold tracking-tight">
-                    <span className="text-orange-600">{summary.totalePellet}</span>
+                    <span className="text-primary-600">{summary.totalePellet}</span>
                     <span className="mx-1 text-muted-foreground">/</span>
-                    <span className="text-amber-700">{summary.totaleLegno}</span>
+                    <span className="text-zinc-700">{summary.totaleLegno}</span>
                   </p>
                 </div>
                 <div className="flex gap-1">
-                  <div className="rounded-lg bg-orange-500/10 p-2 text-orange-600 ring-1 ring-inset ring-orange-500/20 dark:text-orange-400">
+                  <div className="rounded-lg bg-primary-500/10 p-2 text-primary-600 ring-1 ring-inset ring-primary-500/20 dark:text-primary-400">
                     <Flame className="h-5 w-5" />
                   </div>
                   <div className="rounded-lg bg-amber-800/10 p-2 text-amber-800 ring-1 ring-inset ring-amber-800/20 dark:text-amber-500">
@@ -458,10 +458,10 @@ export default function AdminClientiPage() {
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
                           <div className="flex justify-center gap-1.5">
-                            <Badge variant="outline" className="text-orange-600 border-orange-200">
+                            <Badge variant="outline" className="text-primary-600 border-primary-200">
                               {entry.statistiche.pellet} pellet
                             </Badge>
-                            <Badge variant="outline" className="text-amber-700 border-amber-200">
+                            <Badge variant="outline" className="text-zinc-700 border-zinc-200">
                               {entry.statistiche.legno} legno
                             </Badge>
                           </div>
@@ -587,8 +587,8 @@ export default function AdminClientiPage() {
                                           variant="outline"
                                           className={
                                             rapportino.tipoStufa === 'pellet'
-                                              ? 'text-orange-600 border-orange-200'
-                                              : 'text-amber-700 border-amber-200'
+                                              ? 'text-primary-600 border-primary-200'
+                                              : 'text-zinc-700 border-zinc-200'
                                           }
                                         >
                                           {rapportino.tipoStufa === 'pellet' ? 'Pellet' : 'Legno'}

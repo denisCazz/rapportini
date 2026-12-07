@@ -5,10 +5,10 @@
  * the brand tokens instead of relying on scattered hard-coded hex values.
  */
 export const CHART_PALETTE = {
-  pellet: '#f97316',
-  legno: '#b45309',
-  primary: '#ea580c',
-  series: ['#f97316', '#ea580c', '#c2410c', '#b45309', '#fb923c', '#9a3412', '#d97706', '#7c2d12'],
+  pellet: '#d2232a',
+  legno: '#3f3f46',
+  primary: '#d2232a',
+  series: ['#d2232a', '#3f3f46', '#e03c42', '#71717a', '#b01b21', '#a1a1aa', '#781b1f', '#27272a'],
 };
 
 /** Pellet/legno gradient definitions, rendered once per chart inside <defs>. */
@@ -16,24 +16,24 @@ export function ChartGradients() {
   return (
     <defs>
       <linearGradient id="grad-pellet" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#fb923c" stopOpacity={0.95} />
-        <stop offset="100%" stopColor="#ea580c" stopOpacity={0.85} />
+        <stop offset="0%" stopColor="#e03c42" stopOpacity={0.95} />
+        <stop offset="100%" stopColor="#d2232a" stopOpacity={0.9} />
       </linearGradient>
       <linearGradient id="grad-legno" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#d97706" stopOpacity={0.95} />
-        <stop offset="100%" stopColor="#92400e" stopOpacity={0.85} />
+        <stop offset="0%" stopColor="#52525b" stopOpacity={0.95} />
+        <stop offset="100%" stopColor="#3f3f46" stopOpacity={0.9} />
       </linearGradient>
       <linearGradient id="grad-pellet-h" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stopColor="#fb923c" stopOpacity={0.95} />
-        <stop offset="100%" stopColor="#ea580c" stopOpacity={0.9} />
+        <stop offset="0%" stopColor="#e03c42" stopOpacity={0.95} />
+        <stop offset="100%" stopColor="#d2232a" stopOpacity={0.9} />
       </linearGradient>
       <linearGradient id="grad-area-pellet" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#f97316" stopOpacity={0.5} />
-        <stop offset="100%" stopColor="#f97316" stopOpacity={0.02} />
+        <stop offset="0%" stopColor="#d2232a" stopOpacity={0.35} />
+        <stop offset="100%" stopColor="#d2232a" stopOpacity={0.02} />
       </linearGradient>
       <linearGradient id="grad-area-legno" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stopColor="#b45309" stopOpacity={0.45} />
-        <stop offset="100%" stopColor="#b45309" stopOpacity={0.02} />
+        <stop offset="0%" stopColor="#3f3f46" stopOpacity={0.3} />
+        <stop offset="100%" stopColor="#3f3f46" stopOpacity={0.02} />
       </linearGradient>
     </defs>
   );
@@ -49,7 +49,7 @@ interface ChartTooltipProps {
 export function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div className="rounded-xl border border-white/50 bg-card/90 px-3 py-2 text-xs shadow-lg backdrop-blur-md dark:border-white/10">
+    <div className="rounded-lg border border-border bg-card px-3 py-2 text-xs shadow-lg">
       {label != null && label !== '' && (
         <p className="mb-1 font-heading font-semibold text-foreground">{label}</p>
       )}
