@@ -4,7 +4,9 @@ import { prisma } from '@/lib/db';
 import { CAT_STATO, CAT_STATO_LABELS, CatStato } from '@/lib/cat-status';
 import { buildOperatorInviteUrl } from '@/lib/cat-org';
 import { isPlatformAdmin } from '@/lib/roles';
-import { updateCatSchema, validateRequest } from '@/lib/validation';
+import { createCatSchema, updateCatSchema, validateRequest } from '@/lib/validation';
+import { buildCatOrgId } from '@/lib/cat-org';
+import { randomUUID } from 'crypto';
 import { writeAuditLog } from '@/lib/audit-log';
 import { getClientIP } from '@/lib/rate-limit';
 
@@ -48,7 +50,12 @@ export async function GET(request: NextRequest) {
 
     const orgIds = cats.map((cat) => cat.org_id);
 
-    const [operatorCounts, adminCats] = await Promise.all([
+    const [employeeCounts, operatorCounts, adminCats] = await Promise.all([
+      prisma.utenti.groupBy({
+        by: ['org_id'],
+        where: { org_id: { in: orgIds } },
+        _count: { id: true },
+      }),
       prisma.utenti.groupBy({
         by: ['org_id'],
         where: { org_id: { in: orgIds }, ruolo: 'operatore', attivo: true },
@@ -72,6 +79,7 @@ export async function GET(request: NextRequest) {
       operatorCounts.map((row) => [row.org_id, row._count.id])
     );
     const adminByOrg = new Map(adminCats.map((row) => [row.org_id, row]));
+    const employeeCountByOrg = new Map(employeeCounts.map((row) => [row.org_id, row._count.id]));
 
     const data = cats.map((cat) => ({
       org_id: cat.org_id,
@@ -84,6 +92,7 @@ export async function GET(request: NextRequest) {
       stato: cat.stato as CatStato,
       stato_label: CAT_STATO_LABELS[cat.stato as CatStato] || cat.stato,
       operatori_attivi: operatorCountByOrg.get(cat.org_id) ?? 0,
+      dipendenti: employeeCountByOrg.get(cat.org_id) ?? 0,
       admin_cat: adminByOrg.get(cat.org_id) ?? null,
       invite_url: cat.invite_token ? buildOperatorInviteUrl(cat.invite_token) : null,
       created_at: cat.created_at?.toISOString() ?? null,
@@ -227,5 +236,58 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     console.error('PATCH /api/admin/cats error:', error);
     return NextResponse.json({ error: 'Errore nell\'aggiornamento del CAT' }, { status: 500 });
+  }
+}
+
+// POST - Crea un CAT dal pannello admin (attivo subito, senza attesa di approvazione)
+export async function POST(request: NextRequest) {
+  try {
+    const denied = assertPlatformAdmin(request.headers.get('x-user-ruolo'));
+    if (denied) return denied;
+
+    const validation = validateRequest(createCatSchema, await request.json());
+    if (!validation.success) {
+      return NextResponse.json({ error: validation.errors.join(', ') }, { status: 400 });
+    }
+    const data = validation.data;
+    const orgId = buildCatOrgId(data.partita_iva);
+
+    const existing = await prisma.organizzazioni.findFirst({
+      where: { OR: [{ org_id: orgId }, { partita_iva: data.partita_iva }] },
+      select: { org_id: true },
+    });
+    if (existing) {
+      return NextResponse.json({ error: 'Esiste già un CAT con questa partita IVA' }, { status: 409 });
+    }
+
+    const created = await prisma.organizzazioni.create({
+      data: {
+        org_id: orgId,
+        nome_azienda: data.ragione_sociale,
+        partita_iva: data.partita_iva,
+        indirizzo: data.indirizzo || null,
+        pec: data.pec ? data.pec.toLowerCase() : null,
+        codice_fiscale: data.codice_fiscale ? data.codice_fiscale.toUpperCase() : null,
+        codice_destinatario_sdi: data.codice_destinatario_sdi ? data.codice_destinatario_sdi.toUpperCase() : null,
+        tipo: 'cat',
+        stato: CAT_STATO.ATTIVO,
+        invite_token: randomUUID(),
+      },
+      select: { org_id: true, nome_azienda: true },
+    });
+
+    void writeAuditLog({
+      org_id: getOrgIdFromRequest(request),
+      user_id: getUserIdFromRequest(request),
+      action: 'cat_create',
+      resource: `cat:${created.org_id}`,
+      details: { ragione_sociale: created.nome_azienda },
+      ip: getClientIP(request),
+    });
+
+    return NextResponse.json({ success: true, data: { org_id: created.org_id } }, { status: 201 });
+  } catch (error) {
+    console.error('POST /api/admin/cats error:', error);
+    return NextResponse.json({ error: 'Errore nella creazione del CAT' }, { status: 500 });
   }
 }

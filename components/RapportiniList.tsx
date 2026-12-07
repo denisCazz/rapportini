@@ -13,7 +13,7 @@ import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { api } from '@/lib/api';
-import { Camera, ChevronDown, ExternalLink } from 'lucide-react';
+import { CalendarDays, Camera, ChevronDown, ExternalLink, Flame, MapPin, UserRound } from 'lucide-react';
 
 interface RapportiniListProps {
   rapportini: Rapportino[];
@@ -157,7 +157,7 @@ export default function RapportiniList({
             </h2>
             <p className="text-sm text-muted-foreground">
               {rapportini.length} {rapportini.length === 1 ? 'rapportino' : 'rapportini'} totali
-              {filter !== 'all' && ` • ${filteredRapportini.length} ${filter === 'pellet' ? 'pellet' : 'legno'}`}
+              {filter !== 'all' && ` • ${filteredRapportini.length} ${filter === 'pellet' ? 'pellet' : 'legna'}`}
             </p>
           </div>
           <div className="flex w-full flex-wrap gap-1 rounded-md border border-border bg-muted p-1 sm:w-auto">
@@ -189,7 +189,7 @@ export default function RapportiniList({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Legno
+              Legna
             </button>
           </div>
         </div>
@@ -221,40 +221,61 @@ export default function RapportiniList({
                       aria-expanded={isExpanded}
                       className="flex w-full items-start gap-3 p-4 text-left sm:p-5"
                     >
-                      <div className="min-w-0 flex-1 space-y-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span
-                            className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${
-                              rapportino.intervento.tipoStufa === 'pellet'
-                                ? 'bg-primary-100 text-primary-800 dark:bg-primary-900/30 dark:text-primary-300'
-                                : 'bg-zinc-100 text-zinc-800 dark:bg-zinc-900/30 dark:text-zinc-300'
-                            }`}
-                          >
-                            {rapportino.intervento.tipoStufa === 'pellet' ? 'Pellet' : 'Legno'}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {format(new Date(rapportino.intervento.data), 'd MMM yyyy', { locale: it })} · {rapportino.intervento.ora.slice(0, 5)}
-                          </span>
-                        </div>
-                        <div>
-                          <h3 className="break-words text-base font-semibold text-foreground sm:text-lg">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <h3 className="break-words text-base font-semibold text-foreground">
                             {rapportino.cliente.nome} {rapportino.cliente.cognome}
                           </h3>
-                          {rapportino.cliente.ragioneSociale && (
-                            <p className="truncate text-sm font-medium text-muted-foreground">
-                              {rapportino.cliente.ragioneSociale}
-                            </p>
-                          )}
-                        </div>
-                        {!isExpanded && (
-                          <p className="text-sm text-muted-foreground">{rapportino.intervento.tipoIntervento}</p>
-                        )}
-                        {!isExpanded && immaginiCount > 0 && (
-                          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                            <Camera className="h-3.5 w-3.5" aria-hidden />
-                            {immaginiCount} {immaginiCount === 1 ? 'foto' : 'foto'}
+                          <span
+                            className={`inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-semibold ${
+                              rapportino.intervento.tipoStufa === 'pellet'
+                                ? 'bg-primary-50 text-primary-700 dark:bg-primary-900/30 dark:text-primary-300'
+                                : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'
+                            }`}
+                          >
+                            {rapportino.intervento.tipoStufa === 'pellet' ? 'Pellet' : 'Legna'}
                           </span>
+                          <span className="inline-flex items-center rounded bg-muted px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            {rapportino.intervento.tipoIntervento}
+                          </span>
+                        </div>
+                        {rapportino.cliente.ragioneSociale && (
+                          <p className="truncate text-sm text-muted-foreground">{rapportino.cliente.ragioneSociale}</p>
                         )}
+                        <dl className="mt-2 grid grid-cols-1 gap-x-5 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2 lg:grid-cols-4">
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <CalendarDays className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <dt className="sr-only">Data</dt>
+                            <dd className="truncate">
+                              {format(new Date(rapportino.intervento.data), 'd MMM yyyy', { locale: it })} · {rapportino.intervento.ora.slice(0, 5)}
+                            </dd>
+                          </div>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <dt className="sr-only">Località</dt>
+                            <dd className="truncate">{rapportino.cliente.citta || '—'}</dd>
+                          </div>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <Flame className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <dt className="sr-only">Stufa</dt>
+                            <dd className="truncate">
+                              {[rapportino.intervento.marca, rapportino.intervento.modello].filter(Boolean).join(' ') || '—'}
+                            </dd>
+                          </div>
+                          <div className="flex min-w-0 items-center gap-1.5">
+                            <UserRound className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <dt className="sr-only">Tecnico</dt>
+                            <dd className="truncate">
+                              {rapportino.operatore.nome} {rapportino.operatore.cognome}
+                              {immaginiCount > 0 && (
+                                <span className="ml-2 inline-flex items-center gap-1">
+                                  <Camera className="h-3.5 w-3.5" aria-hidden />
+                                  {immaginiCount}
+                                </span>
+                              )}
+                            </dd>
+                          </div>
+                        </dl>
                       </div>
                       <ChevronDown
                         className={cn(

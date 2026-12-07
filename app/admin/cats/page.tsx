@@ -10,8 +10,10 @@ import { fetchWithAuth, parseResponseBody } from '@/lib/api-helpers';
 import SidebarLayout from '@/components/SidebarLayout';
 import PageLoader from '@/components/ui/PageLoader';
 import ErrorBanner from '@/components/ui/ErrorBanner';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import CatDipendentiPanel from '@/components/admin/CatDipendentiPanel';
+import { cn } from '@/lib/utils';
+import { Building2, Link as LinkIcon, Plus, Users } from 'lucide-react';
 
 interface CatRow {
   org_id: string;
@@ -24,6 +26,7 @@ interface CatRow {
   stato: 'in_attesa' | 'attivo' | 'sospeso';
   stato_label: string;
   operatori_attivi: number;
+  dipendenti?: number;
   admin_cat: {
     nome: string;
     cognome: string;
@@ -74,6 +77,10 @@ export default function AdminCatsPage() {
     codice_destinatario_sdi: '',
   });
   const [savingEdit, setSavingEdit] = useState(false);
+  const [panelCat, setPanelCat] = useState<CatRow | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [createForm, setCreateForm] = useState({ ragione_sociale: '', partita_iva: '', indirizzo: '', pec: '' });
   // setState solo nei callback della promise: niente aggiornamenti sincroni nell'effect
   const loadData = useCallback(
     () =>
@@ -222,6 +229,27 @@ export default function AdminCatsPage() {
     }
   };
 
+  const createCat = async (event: FormEvent) => {
+    event.preventDefault();
+    setCreating(true);
+    try {
+      const response = await fetchWithAuth('/api/admin/cats', {
+        method: 'POST',
+        body: JSON.stringify(createForm),
+      });
+      const data = await parseResponseBody<{ error?: string }>(response);
+      if (!response.ok) throw new Error(data?.error || 'Creazione non riuscita');
+      toast.success(`CAT "${createForm.ragione_sociale}" creato`);
+      setShowCreate(false);
+      setCreateForm({ ragione_sociale: '', partita_iva: '', indirizzo: '', pec: '' });
+      void loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Creazione non riuscita');
+    } finally {
+      setCreating(false);
+    }
+  };
+
   const handleLogout = async () => {
     await auth.logout();
     router.push('/login');
@@ -243,108 +271,185 @@ export default function AdminCatsPage() {
         <ErrorBanner message={error} onRetry={reloadData} />
       ) : (
         <div className="space-y-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Panoramica</CardTitle>
-              <CardDescription>
-                {cats.length} CAT registrati
-                {pendingCount > 0 ? ` · ${pendingCount} in attesa di approvazione` : ''}
-              </CardDescription>
-            </CardHeader>
-          </Card>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">Centri Assistenza Tecnica</h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Crea i CAT, approva le richieste e collega i dipendenti a ciascun centro.
+              </p>
+            </div>
+            <Button className="gap-2" onClick={() => setShowCreate(true)}>
+              <Plus className="h-4 w-4" />
+              Nuovo CAT
+            </Button>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {[
+              { label: 'CAT totali', value: cats.length },
+              { label: 'Attivi', value: cats.filter((c) => c.stato === 'attivo').length },
+              { label: 'In attesa', value: pendingCount, highlight: pendingCount > 0 },
+              { label: 'Dipendenti nei CAT', value: cats.reduce((sum, c) => sum + (c.dipendenti ?? 0), 0) },
+            ].map((k) => (
+              <div key={k.label} className={cn('rounded-xl border bg-card p-4', k.highlight ? 'border-primary/40' : 'border-border')}>
+                <p className="text-xs font-medium text-muted-foreground">{k.label}</p>
+                <p className={cn('mt-1 font-heading text-2xl font-bold', k.highlight ? 'text-primary' : 'text-foreground')}>{k.value}</p>
+              </div>
+            ))}
+          </div>
 
           {cats.length === 0 ? (
-            <Card>
-              <CardContent className="py-8 text-center text-muted-foreground">
-                Nessun CAT registrato.
-              </CardContent>
-            </Card>
+            <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+              <Building2 className="mx-auto h-8 w-8 text-muted-foreground" />
+              <p className="mt-3 font-medium text-foreground">Nessun CAT ancora</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Crea il primo centro assistenza o aspetta le richieste da /register-cat.
+              </p>
+              <Button className="mt-4 gap-2" onClick={() => setShowCreate(true)}>
+                <Plus className="h-4 w-4" />
+                Nuovo CAT
+              </Button>
+            </div>
           ) : (
-            cats.map((cat) => (
-              <Card key={cat.org_id}>
-                <CardHeader>
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <CardTitle>{cat.ragione_sociale || cat.org_id}</CardTitle>
-                      <CardDescription className="mt-1 space-y-1">
-                        <span className="block">P.IVA: {cat.partita_iva || '—'}</span>
-                        <span className="block">CF: {cat.codice_fiscale || '—'}</span>
-                        <span className="block">PEC: {cat.pec || '—'}</span>
-                        <span className="block">SDI: {cat.codice_destinatario_sdi || '—'}</span>
-                        <span className="block">{cat.indirizzo || '—'}</span>
-                      </CardDescription>
+            <div className="grid gap-4 xl:grid-cols-2">
+              {cats.map((cat) => (
+                <article key={cat.org_id} className="flex flex-col rounded-xl border border-border bg-card">
+                  <div className="flex items-start justify-between gap-3 border-b border-border p-5">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-zinc-900 text-white">
+                        <Building2 className="h-5 w-5" />
+                      </span>
+                      <div className="min-w-0">
+                        <h3 className="truncate font-heading text-base font-bold text-foreground">
+                          {cat.ragione_sociale || cat.org_id}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">P.IVA {cat.partita_iva || '—'}</p>
+                      </div>
                     </div>
-                    <span className={`rounded-full px-3 py-1 text-xs font-medium ${statoBadgeClass(cat.stato)}`}>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${statoBadgeClass(cat.stato)}`}>
                       {cat.stato_label}
                     </span>
                   </div>
-                </CardHeader>
-                <CardContent className="space-y-4">
-                  <div className="grid gap-2 text-sm text-muted-foreground md:grid-cols-2">
-                    <p>
-                      <span className="font-medium text-foreground">Admin CAT:</span>{' '}
-                      {cat.admin_cat
-                        ? `${cat.admin_cat.nome} ${cat.admin_cat.cognome} (@${cat.admin_cat.username})`
-                        : '—'}
-                    </p>
-                    <p>
-                      <span className="font-medium text-foreground">Operatori attivi:</span>{' '}
-                      {cat.operatori_attivi}
-                    </p>
-                    {cat.admin_cat?.email && (
-                      <p>
-                        <span className="font-medium text-foreground">Email:</span> {cat.admin_cat.email}
-                      </p>
-                    )}
-                    {cat.admin_cat?.telefono && (
-                      <p>
-                        <span className="font-medium text-foreground">Telefono:</span> {cat.admin_cat.telefono}
-                      </p>
-                    )}
-                  </div>
 
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={updatingOrgId === cat.org_id}
-                      onClick={() => openEditModal(cat)}
-                    >
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Dipendenti</dt>
+                      <dd className="font-semibold text-foreground">
+                        {cat.dipendenti ?? 0}
+                        <span className="ml-1 text-xs font-normal text-muted-foreground">({cat.operatori_attivi} tecnici attivi)</span>
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="text-xs text-muted-foreground">Referente (admin CAT)</dt>
+                      <dd className="truncate font-semibold text-foreground">
+                        {cat.admin_cat ? `${cat.admin_cat.nome} ${cat.admin_cat.cognome}` : <span className="font-normal text-muted-foreground">Nessuno</span>}
+                      </dd>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <dt className="text-xs text-muted-foreground">Contatti</dt>
+                      <dd className="truncate text-foreground">
+                        {cat.admin_cat?.telefono || cat.admin_cat?.email || cat.pec || '—'}
+                      </dd>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <dt className="text-xs text-muted-foreground">Sede</dt>
+                      <dd className="truncate text-foreground">{cat.indirizzo || '—'}</dd>
+                    </div>
+                  </dl>
+
+                  <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border p-4">
+                    <Button size="sm" className="gap-1.5" onClick={() => setPanelCat(cat)}>
+                      <Users className="h-3.5 w-3.5" />
+                      Dipendenti
+                    </Button>
+                    <Button size="sm" variant="outline" disabled={updatingOrgId === cat.org_id} onClick={() => openEditModal(cat)}>
                       Modifica dati
                     </Button>
-                    {cat.stato === 'in_attesa' && (
+                    {cat.invite_url && (
                       <Button
                         size="sm"
-                        disabled={updatingOrgId === cat.org_id}
-                        onClick={() => updateStato(cat.org_id, 'attivo')}
+                        variant="ghost"
+                        className="gap-1.5"
+                        onClick={() => {
+                          void navigator.clipboard.writeText(cat.invite_url!).then(
+                            () => toast.success('Link invito tecnici copiato'),
+                            () => toast.error('Impossibile copiare il link')
+                          );
+                        }}
                       >
+                        <LinkIcon className="h-3.5 w-3.5" />
+                        Link invito
+                      </Button>
+                    )}
+                    <span className="flex-1" />
+                    {cat.stato === 'in_attesa' && (
+                      <Button size="sm" disabled={updatingOrgId === cat.org_id} onClick={() => updateStato(cat.org_id, 'attivo')}>
                         Approva
                       </Button>
                     )}
                     {cat.stato === 'attivo' && (
-                      <Button
-                        size="sm"
-                        variant="destructive"
-                        disabled={updatingOrgId === cat.org_id}
-                        onClick={() => updateStato(cat.org_id, 'sospeso')}
-                      >
+                      <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={updatingOrgId === cat.org_id} onClick={() => updateStato(cat.org_id, 'sospeso')}>
                         Sospendi
                       </Button>
                     )}
                     {cat.stato === 'sospeso' && (
-                      <Button
-                        size="sm"
-                        disabled={updatingOrgId === cat.org_id}
-                        onClick={() => updateStato(cat.org_id, 'attivo')}
-                      >
+                      <Button size="sm" variant="outline" disabled={updatingOrgId === cat.org_id} onClick={() => updateStato(cat.org_id, 'attivo')}>
                         Riattiva
                       </Button>
                     )}
                   </div>
-                </CardContent>
-              </Card>
-            ))
+                </article>
+              ))}
+            </div>
           )}
+        </div>
+      )}
+
+      {panelCat && (
+        <CatDipendentiPanel
+          orgId={panelCat.org_id}
+          catName={panelCat.ragione_sociale || panelCat.org_id}
+          onClose={() => setPanelCat(null)}
+          onChanged={() => void loadData()}
+        />
+      )}
+
+      {showCreate && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-card shadow-2xl">
+            <form onSubmit={createCat} className="space-y-4 p-6">
+              <div>
+                <h2 className="font-heading text-xl font-bold text-foreground">Nuovo CAT</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Il centro sarà attivo subito. I dati fiscali puoi completarli dopo.
+                </p>
+              </div>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Ragione sociale *</span>
+                <input required value={createForm.ragione_sociale} onChange={(e) => setCreateForm({ ...createForm, ragione_sociale: e.target.value })} className={inputClass} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Partita IVA *</span>
+                <input required inputMode="numeric" pattern="\d{11}" maxLength={11} value={createForm.partita_iva} onChange={(e) => setCreateForm({ ...createForm, partita_iva: e.target.value.replace(/\D/g, '') })} className={inputClass} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">Indirizzo sede</span>
+                <input value={createForm.indirizzo} onChange={(e) => setCreateForm({ ...createForm, indirizzo: e.target.value })} className={inputClass} />
+              </label>
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">PEC</span>
+                <input type="email" value={createForm.pec} onChange={(e) => setCreateForm({ ...createForm, pec: e.target.value })} className={inputClass} />
+              </label>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button type="button" variant="outline" onClick={() => setShowCreate(false)} disabled={creating}>
+                  Annulla
+                </Button>
+                <Button type="submit" disabled={creating}>
+                  {creating ? 'Creazione…' : 'Crea CAT'}
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

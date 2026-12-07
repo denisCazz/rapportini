@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { AppInstallSection } from '@/components/InstallPWA';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { toast } from 'sonner';
@@ -188,7 +189,7 @@ export default function UtentePage() {
   return (
     <SidebarLayout
       settings={settings}
-      pageTitle="Profilo Utente"
+      pageTitle="Profilo e impostazioni"
       pageSubtitle="Gestisci i tuoi dati personali e la firma"
       onLogout={handleLogout}
     >
@@ -363,6 +364,11 @@ export default function UtentePage() {
               </div>
             </form>
           )}
+        </div>
+
+        <div className="mt-6 border-t border-border pt-6">
+          <h3 className={sectionTitleClass}>App sul telefono</h3>
+          <AppInstallSection />
         </div>
 
         <div className="mt-6 border-t border-border pt-6">

@@ -36,7 +36,6 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { PAID_MODULES } from '@/lib/modules';
-import InstallPWAButton from '@/components/InstallPWA';
 
 const MODULE_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
   pianificazione_interventi: Calendar,
@@ -268,8 +267,6 @@ export default function SidebarLayout({
       )}
 
       <div className="space-y-2 border-t border-white/[0.06] p-3">
-        <InstallPWAButton />
-
         <Button variant="ghost" className="w-full justify-center gap-2 text-zinc-300 hover:bg-white/10 hover:text-white" onClick={toggleDarkMode}>
           {darkMode ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
           {darkMode ? 'Tema scuro' : 'Tema chiaro'}

@@ -125,6 +125,10 @@ export interface ClienteAdminStatistiche {
   primoIntervento: string | null;
   tipiIntervento: Record<string, number>;
   marche: Record<string, number>;
+  /** Prossima manutenzione indicata nell'ultimo rapportino (YYYY-MM-DD) */
+  prossimoIntervento: string | null;
+  /** Stufa dell'ultimo intervento */
+  stufaAttuale: { tipo: string; marca: string; modello: string } | null;
 }
 
 export interface ClienteAdminDettaglio {
@@ -160,6 +164,10 @@ export interface ClientiAdminSummary {
   clientiConInterventoAnno: number;
   mediaRapportiniPerCliente: number;
   cittaPrincipali: Array<{ citta: string; count: number }>;
+  /** Clienti con manutenzione prevista già passata */
+  manutenzioniScadute: number;
+  /** Clienti con manutenzione nei prossimi 30 giorni */
+  manutenzioniProssime30: number;
 }
 
 export interface ClientiAdminResponse {

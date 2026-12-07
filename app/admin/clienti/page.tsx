@@ -13,12 +13,13 @@ import {
   ChevronDown,
   ChevronUp,
   Download,
-  Flame,
-  TreePine,
   Phone,
   Mail,
   Building2,
+  AlertTriangle,
+  CalendarClock,
 } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { auth } from '@/lib/auth';
 import { api } from '@/lib/api';
 import { useAuthGuard } from '@/lib/use-auth-guard';
@@ -44,8 +45,32 @@ import {
 } from '@/types';
 import { exportClientiAdmin } from '@/lib/exportData';
 
-type SortField = 'nome' | 'citta' | 'rapportini' | 'ultimoIntervento';
+type SortField = 'nome' | 'citta' | 'rapportini' | 'ultimoIntervento' | 'manutenzione';
 type SortDirection = 'asc' | 'desc';
+type FiltroManutenzione = 'tutti' | 'scadute' | 'prossime' | 'nessuna';
+
+/** Stato della prossima manutenzione rispetto a oggi */
+function statoManutenzione(data: string | null): {
+  stato: 'scaduta' | 'vicina' | 'programmata' | 'nessuna';
+  label: string;
+  giorni: number | null;
+} {
+  if (!data) return { stato: 'nessuna', label: 'Non programmata', giorni: null };
+  const oggi = new Date();
+  oggi.setHours(12, 0, 0, 0);
+  const giorni = Math.round((new Date(`${data}T12:00:00`).getTime() - oggi.getTime()) / 864e5);
+  if (giorni < 0) return { stato: 'scaduta', label: `Scaduta da ${-giorni} gg`, giorni };
+  if (giorni === 0) return { stato: 'vicina', label: 'Oggi', giorni };
+  if (giorni <= 30) return { stato: 'vicina', label: `Tra ${giorni} gg`, giorni };
+  return { stato: 'programmata', label: format(new Date(`${data}T12:00:00`), 'd MMM yyyy', { locale: it }), giorni };
+}
+
+const MANUTENZIONE_BADGE: Record<ReturnType<typeof statoManutenzione>['stato'], string> = {
+  scaduta: 'bg-primary-50 text-primary-700 ring-primary-200 dark:bg-primary-900/30 dark:text-primary-300 dark:ring-primary-800',
+  vicina: 'bg-amber-50 text-amber-800 ring-amber-200 dark:bg-amber-900/30 dark:text-amber-300 dark:ring-amber-800',
+  programmata: 'bg-zinc-100 text-zinc-700 ring-zinc-200 dark:bg-zinc-800 dark:text-zinc-300 dark:ring-zinc-700',
+  nessuna: 'bg-transparent text-muted-foreground ring-border',
+};
 
 export default function AdminClientiPage() {
   const router = useRouter();
@@ -64,6 +89,7 @@ export default function AdminClientiPage() {
   const [sortField, setSortField] = useState<SortField>('rapportini');
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const [showExportMenu, setShowExportMenu] = useState(false);
+  const [filtroManutenzione, setFiltroManutenzione] = useState<FiltroManutenzione>('tutti');
 
   const loadClienti = useCallback(
     () =>
@@ -137,8 +163,14 @@ export default function AdminClientiPage() {
 
         const matchesCitta = !filterCitta || cliente.citta === filterCitta;
         const matchesProvincia = !filterProvincia || cliente.provincia === filterProvincia;
+        const stato = statoManutenzione(entry.statistiche.prossimoIntervento).stato;
+        const matchesManutenzione =
+          filtroManutenzione === 'tutti' ||
+          (filtroManutenzione === 'scadute' && stato === 'scaduta') ||
+          (filtroManutenzione === 'prossime' && stato === 'vicina') ||
+          (filtroManutenzione === 'nessuna' && stato === 'nessuna');
 
-        return matchesSearch && matchesCitta && matchesProvincia;
+        return matchesSearch && matchesCitta && matchesProvincia && matchesManutenzione;
       })
       .sort((a, b) => {
         let cmp = 0;
@@ -161,10 +193,17 @@ export default function AdminClientiPage() {
             cmp = dateA.localeCompare(dateB);
             break;
           }
+          case 'manutenzione': {
+            // Senza data in fondo in entrambe le direzioni
+            const dateA = a.statistiche.prossimoIntervento || '9999-12-31';
+            const dateB = b.statistiche.prossimoIntervento || '9999-12-31';
+            cmp = dateA.localeCompare(dateB);
+            break;
+          }
         }
         return sortDirection === 'asc' ? cmp : -cmp;
       });
-  }, [clienti, searchTerm, filterCitta, filterProvincia, sortField, sortDirection]);
+  }, [clienti, searchTerm, filterCitta, filterProvincia, filtroManutenzione, sortField, sortDirection]);
 
   const toggleSort = (field: SortField) => {
     if (sortField === field) {
@@ -233,81 +272,75 @@ export default function AdminClientiPage() {
       }
     >
       <div className="space-y-6">
-        {/* KPI Cards */}
+        {/* Riepilogo */}
         {!loading && summary && (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <div className="saas-card p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Clienti totali</p>
-                  <p className="mt-1 font-heading text-3xl font-bold tracking-tight">{summary.totaleClienti}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {summary.clientiConInterventoAnno} attivi nel {new Date().getFullYear()}
-                  </p>
-                </div>
-                <div className="rounded-lg bg-primary/10 p-3 text-primary ring-1 ring-inset ring-primary/20">
-                  <Users className="h-7 w-7" />
-                </div>
-              </div>
-            </div>
-
-            <div className="saas-card p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Rapportini totali</p>
-                  <p className="mt-1 font-heading text-3xl font-bold tracking-tight">{summary.totaleRapportini}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Media {summary.mediaRapportiniPerCliente} per cliente
-                  </p>
-                </div>
-                <div className="rounded-lg bg-amber-500/10 p-3 text-amber-600 ring-1 ring-inset ring-amber-500/20 dark:text-amber-400">
-                  <FileText className="h-7 w-7" />
-                </div>
-              </div>
-            </div>
-
-            <div className="saas-card p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Stufe pellet / legno</p>
-                  <p className="mt-1 font-heading text-3xl font-bold tracking-tight">
-                    <span className="text-primary-600">{summary.totalePellet}</span>
-                    <span className="mx-1 text-muted-foreground">/</span>
-                    <span className="text-zinc-700">{summary.totaleLegno}</span>
-                  </p>
-                </div>
-                <div className="flex gap-1">
-                  <div className="rounded-lg bg-primary-500/10 p-2 text-primary-600 ring-1 ring-inset ring-primary-500/20 dark:text-primary-400">
-                    <Flame className="h-5 w-5" />
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            {[
+              {
+                key: 'tutti' as const,
+                label: 'Clienti',
+                value: summary.totaleClienti,
+                hint: `${summary.clientiConInterventoAnno} con intervento nel ${new Date().getFullYear()}`,
+                icon: Users,
+                tone: 'dark',
+              },
+              {
+                key: 'scadute' as const,
+                label: 'Manutenzioni scadute',
+                value: summary.manutenzioniScadute,
+                hint: 'Da richiamare',
+                icon: AlertTriangle,
+                tone: summary.manutenzioniScadute > 0 ? 'red' : 'dark',
+              },
+              {
+                key: 'prossime' as const,
+                label: 'In arrivo (30 giorni)',
+                value: summary.manutenzioniProssime30,
+                hint: 'Da programmare',
+                icon: CalendarClock,
+                tone: 'dark',
+              },
+              {
+                key: null,
+                label: 'Rapportini',
+                value: summary.totaleRapportini,
+                hint: `Media ${summary.mediaRapportiniPerCliente} per cliente`,
+                icon: FileText,
+                tone: 'dark',
+              },
+            ].map((k) => {
+              const clickable = k.key !== null;
+              const active = clickable && filtroManutenzione === k.key && k.key !== 'tutti';
+              return (
+                <button
+                  key={k.label}
+                  type="button"
+                  disabled={!clickable}
+                  onClick={() => clickable && setFiltroManutenzione(k.key === filtroManutenzione ? 'tutti' : k.key!)}
+                  className={cn(
+                    'rounded-xl border bg-card p-4 text-left transition-colors sm:p-5',
+                    active ? 'border-zinc-900 ring-1 ring-zinc-900 dark:border-white dark:ring-white' : 'border-border',
+                    clickable && 'hover:border-zinc-400'
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-medium text-muted-foreground sm:text-sm">{k.label}</p>
+                    <span
+                      className={cn(
+                        'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-white',
+                        k.tone === 'red' ? 'bg-primary' : 'bg-zinc-900 dark:bg-white/10'
+                      )}
+                    >
+                      <k.icon className="h-4 w-4" />
+                    </span>
                   </div>
-                  <div className="rounded-lg bg-amber-800/10 p-2 text-amber-800 ring-1 ring-inset ring-amber-800/20 dark:text-amber-500">
-                    <TreePine className="h-5 w-5" />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="saas-card p-5">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-muted-foreground">Città principali</p>
-                  <div className="mt-2 space-y-1">
-                    {summary.cittaPrincipali.slice(0, 3).map(({ citta, count }) => (
-                      <div key={citta} className="flex items-center justify-between gap-4 text-sm">
-                        <span className="truncate text-foreground">{citta}</span>
-                        <Badge variant="secondary">{count}</Badge>
-                      </div>
-                    ))}
-                    {summary.cittaPrincipali.length === 0 && (
-                      <p className="text-sm text-muted-foreground">Nessun dato</p>
-                    )}
-                  </div>
-                </div>
-                <div className="rounded-lg bg-primary/10 p-3 text-primary ring-1 ring-inset ring-primary/20">
-                  <MapPin className="h-7 w-7" />
-                </div>
-              </div>
-            </div>
+                  <p className={cn('mt-2 font-heading text-2xl font-bold sm:text-3xl', k.tone === 'red' ? 'text-primary' : 'text-foreground')}>
+                    {k.value}
+                  </p>
+                  <p className="mt-1 text-[11px] text-muted-foreground sm:text-xs">{k.hint}</p>
+                </button>
+              );
+            })}
           </div>
         )}
 
@@ -345,11 +378,35 @@ export default function AdminClientiPage() {
               ))}
             </select>
           </div>
-          {!loading && (
-            <p className="mt-3 text-sm text-muted-foreground">
-              {filteredClienti.length} di {clienti.length} clienti
-            </p>
-          )}
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {(
+              [
+                ['tutti', 'Tutti'],
+                ['scadute', 'Manutenzione scaduta'],
+                ['prossime', 'In arrivo (30 gg)'],
+                ['nessuna', 'Senza data'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setFiltroManutenzione(key)}
+                className={cn(
+                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  filtroManutenzione === key
+                    ? 'border-zinc-900 bg-zinc-900 text-white dark:border-white dark:bg-white dark:text-zinc-900'
+                    : 'border-border text-muted-foreground hover:text-foreground'
+                )}
+              >
+                {label}
+              </button>
+            ))}
+            {!loading && (
+              <span className="ml-auto text-xs text-muted-foreground">
+                {filteredClienti.length} di {clienti.length} clienti
+              </span>
+            )}
+          </div>
         </div>
 
         {error && <ErrorBanner message={error} onRetry={reloadClienti} />}
@@ -386,24 +443,15 @@ export default function AdminClientiPage() {
                     Cliente {renderSortIcon('nome')}
                   </TableHead>
                   <TableHead className="hidden lg:table-cell">Contatti</TableHead>
+                  <TableHead className="hidden md:table-cell">Stufa</TableHead>
                   <TableHead
-                    className="cursor-pointer select-none hidden md:table-cell"
-                    onClick={() => toggleSort('citta')}
-                  >
-                    Località {renderSortIcon('citta')}
-                  </TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none text-center"
+                    className="cursor-pointer select-none hidden sm:table-cell"
                     onClick={() => toggleSort('rapportini')}
                   >
-                    Rapportini {renderSortIcon('rapportini')}
+                    Interventi {renderSortIcon('rapportini')}
                   </TableHead>
-                  <TableHead className="hidden sm:table-cell text-center">Stufe</TableHead>
-                  <TableHead
-                    className="cursor-pointer select-none hidden xl:table-cell"
-                    onClick={() => toggleSort('ultimoIntervento')}
-                  >
-                    Ultimo intervento {renderSortIcon('ultimoIntervento')}
+                  <TableHead className="cursor-pointer select-none" onClick={() => toggleSort('manutenzione')}>
+                    Prossima manutenzione {renderSortIcon('manutenzione')}
                   </TableHead>
                   <TableHead className="w-10" />
                 </TableRow>
@@ -420,26 +468,34 @@ export default function AdminClientiPage() {
                         }
                       >
                         <TableCell>
-                          <div>
-                            <p className="font-medium">
-                              {entry.cliente.nome} {entry.cliente.cognome}
-                            </p>
-                            {entry.cliente.ragioneSociale && (
-                              <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                          <p className="font-medium text-foreground">
+                            {entry.cliente.nome} {entry.cliente.cognome}
+                          </p>
+                          <p className="mt-0.5 flex items-center gap-1 text-xs text-muted-foreground">
+                            {entry.cliente.ragioneSociale ? (
+                              <>
                                 <Building2 className="h-3 w-3" />
-                                {entry.cliente.ragioneSociale}
-                              </p>
+                                {entry.cliente.ragioneSociale} ·{' '}
+                              </>
+                            ) : (
+                              <MapPin className="h-3 w-3" />
                             )}
-                          </div>
+                            {entry.cliente.citta}
+                            {entry.cliente.provincia ? ` (${entry.cliente.provincia})` : ''}
+                          </p>
                         </TableCell>
                         <TableCell className="hidden lg:table-cell">
-                          <div className="space-y-1 text-sm">
-                            <p className="flex items-center gap-1.5">
+                          <div className="space-y-0.5 text-sm">
+                            <a
+                              href={`tel:${entry.cliente.telefono.replace(/\s/g, '')}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex items-center gap-1.5 hover:text-primary"
+                            >
                               <Phone className="h-3.5 w-3.5 text-muted-foreground" />
                               {entry.cliente.telefono}
-                            </p>
+                            </a>
                             {entry.cliente.email && (
-                              <p className="flex items-center gap-1.5 text-muted-foreground">
+                              <p className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
                                 <Mail className="h-3.5 w-3.5" />
                                 {entry.cliente.email}
                               </p>
@@ -447,33 +503,44 @@ export default function AdminClientiPage() {
                           </div>
                         </TableCell>
                         <TableCell className="hidden md:table-cell">
-                          <p>{entry.cliente.citta}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {entry.cliente.cap}
-                            {entry.cliente.provincia ? ` (${entry.cliente.provincia})` : ''}
-                          </p>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge variant="default">{entry.statistiche.totale}</Badge>
+                          {entry.statistiche.stufaAttuale ? (
+                            <div className="text-sm">
+                              <p className="font-medium text-foreground">
+                                {[entry.statistiche.stufaAttuale.marca, entry.statistiche.stufaAttuale.modello]
+                                  .filter(Boolean)
+                                  .join(' ') || '—'}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {entry.statistiche.stufaAttuale.tipo === 'pellet' ? 'Pellet' : 'Legna'}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         <TableCell className="hidden sm:table-cell">
-                          <div className="flex justify-center gap-1.5">
-                            <Badge variant="outline" className="text-primary-600 border-primary-200">
-                              {entry.statistiche.pellet} pellet
-                            </Badge>
-                            <Badge variant="outline" className="text-zinc-700 border-zinc-200">
-                              {entry.statistiche.legno} legno
-                            </Badge>
-                          </div>
+                          <p className="text-sm font-semibold text-foreground">{entry.statistiche.totale}</p>
+                          <p className="text-xs text-muted-foreground">
+                            {entry.statistiche.ultimoIntervento
+                              ? `ultimo ${format(new Date(entry.statistiche.ultimoIntervento), 'd MMM yyyy', { locale: it })}`
+                              : '—'}
+                          </p>
                         </TableCell>
-                        <TableCell className="hidden xl:table-cell text-sm">
-                          {entry.statistiche.ultimoIntervento
-                            ? format(
-                                new Date(entry.statistiche.ultimoIntervento),
-                                'dd MMM yyyy',
-                                { locale: it }
-                              )
-                            : '—'}
+                        <TableCell>
+                          {(() => {
+                            const m = statoManutenzione(entry.statistiche.prossimoIntervento);
+                            return (
+                              <span
+                                className={cn(
+                                  'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset',
+                                  MANUTENZIONE_BADGE[m.stato]
+                                )}
+                              >
+                                {m.stato === 'scaduta' && <AlertTriangle className="h-3 w-3" />}
+                                {m.label}
+                              </span>
+                            );
+                          })()}
                         </TableCell>
                         <TableCell>
                           {isExpanded ? (
@@ -486,7 +553,7 @@ export default function AdminClientiPage() {
 
                       {isExpanded && (
                         <TableRow>
-                          <TableCell colSpan={7} className="bg-muted/30 p-0">
+                          <TableCell colSpan={6} className="bg-muted/30 p-0">
                             <div className="p-6 space-y-6">
                               <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
                                 <div>

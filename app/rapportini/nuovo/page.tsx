@@ -20,6 +20,7 @@ function NuovoRapportinoContent() {
   const searchParams = useSearchParams();
   const interventoId = searchParams.get('interventoId') ?? undefined;
   const materiale = searchParams.get('materiale') ?? undefined;
+  const riprendiBozza = searchParams.get('riprendi') === '1';
   const { refreshPendingCount } = usePWA();
   const hydrated = useHydrated();
   const ready = useAuthGuard('creator');
@@ -98,6 +99,7 @@ function NuovoRapportinoContent() {
       <RapportinoForm
         prefillInterventoId={interventoId}
         prefillMateriale={materiale}
+        autoResumeDraft={riprendiBozza}
         onSave={handleSave}
         onCancel={handleCancel}
       />

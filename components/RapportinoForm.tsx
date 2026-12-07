@@ -50,6 +50,8 @@ interface RapportinoFormProps {
   initialRapportino?: Rapportino;
   prefillInterventoId?: string;
   prefillMateriale?: string;
+  /** Riprende subito la bozza salvata (link "Continua" dalla pagina Rapportini) */
+  autoResumeDraft?: boolean;
   onSave: (
     rapportino: Rapportino,
     options?: { pendingImages?: File[] }
@@ -95,6 +97,7 @@ export default function RapportinoForm({
   initialRapportino,
   prefillInterventoId,
   prefillMateriale,
+  autoResumeDraft = false,
   onSave,
   onCancel,
 }: RapportinoFormProps) {
@@ -388,6 +391,18 @@ export default function RapportinoForm({
     void loadOperatoreProfile();
     toast.success(`Bozza ripristinata — step ${draftStep} di ${TOTAL_STEPS}`);
   };
+
+  // "Continua" da Bozze: riprendi senza passare dal banner (una volta sola)
+  const resumeDraftRef = useRef(resumeDraft);
+  useEffect(() => {
+    resumeDraftRef.current = resumeDraft;
+  });
+  const autoResumedRef = useRef(false);
+  useEffect(() => {
+    if (!autoResumeDraft || autoResumedRef.current || !pendingDraft) return;
+    autoResumedRef.current = true;
+    queueMicrotask(() => resumeDraftRef.current());
+  }, [autoResumeDraft, pendingDraft]);
 
   const discardDraft = () => {
     deleteDraft(newRapportinoDraftKey);

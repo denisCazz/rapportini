@@ -38,6 +38,44 @@ export const updateCatStatoSchema = z.object({
   stato: z.enum(['in_attesa', 'attivo', 'sospeso']),
 });
 
+/** Creazione CAT dal pannello admin piattaforma (dati fiscali opzionali, completabili dopo) */
+export const createCatSchema = z.object({
+  ragione_sociale: z.string().trim().min(2, 'Ragione sociale obbligatoria').max(255),
+  partita_iva: z
+    .string()
+    .trim()
+    .regex(/^\d{11}$/, 'La partita IVA deve avere 11 cifre'),
+  indirizzo: z.string().trim().max(500).optional().or(z.literal('')),
+  pec: z.string().trim().email('PEC non valida').max(255).optional().or(z.literal('')),
+  codice_fiscale: z.string().trim().max(16).optional().or(z.literal('')),
+  codice_destinatario_sdi: z
+    .string()
+    .trim()
+    .regex(/^[A-Z0-9]{6,7}$/i, 'Codice SDI non valido')
+    .optional()
+    .or(z.literal('')),
+});
+
+/** Nuovo dipendente creato direttamente dentro un CAT */
+export const createCatDipendenteSchema = z.object({
+  username: z.string().trim().min(3, 'Username di almeno 3 caratteri').max(50),
+  password: z.string().min(8, 'Password di almeno 8 caratteri').max(100),
+  nome: z.string().trim().min(1, 'Nome obbligatorio').max(100),
+  cognome: z.string().trim().min(1, 'Cognome obbligatorio').max(100),
+  email: z.string().trim().email('Email non valida').optional().or(z.literal('')),
+  telefono: z.string().trim().max(50).optional().or(z.literal('')),
+  qualifica: z.string().trim().max(100).optional().or(z.literal('')),
+  ruolo: z.enum(['operatore', 'admin_cat']).default('operatore'),
+});
+
+/** Azioni sul rapporto utente ↔ CAT */
+export const updateCatDipendenteSchema = z.discriminatedUnion('azione', [
+  z.object({ azione: z.literal('assegna'), utente_id: z.string().uuid(), ruolo: z.enum(['operatore', 'admin_cat']).default('operatore') }),
+  z.object({ azione: z.literal('ruolo'), utente_id: z.string().uuid(), ruolo: z.enum(['operatore', 'admin_cat']) }),
+  z.object({ azione: z.literal('rimuovi'), utente_id: z.string().uuid() }),
+  z.object({ azione: z.literal('attivo'), utente_id: z.string().uuid(), attivo: z.boolean() }),
+]);
+
 export const updateCatSchema = z
   .object({
     org_id: z.string().min(1).max(100),

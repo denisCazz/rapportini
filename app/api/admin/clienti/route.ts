@@ -69,6 +69,7 @@ export async function GET(request: NextRequest) {
         tipologia_intervento: true,
         marca: true,
         modello: true,
+        prossimo_intervento: true,
         cliente_id: true,
         utente_id: true,
         clienti: {
@@ -122,6 +123,8 @@ export async function GET(request: NextRequest) {
           primoIntervento: string | null;
           tipiIntervento: Record<string, number>;
           marche: Record<string, number>;
+          prossimoIntervento: string | null;
+          stufaAttuale: { tipo: string; marca: string; modello: string } | null;
         };
         operatori: Map<string, { id: string; nome: string; cognome: string; count: number }>;
       }
@@ -145,6 +148,8 @@ export async function GET(request: NextRequest) {
             primoIntervento: null,
             tipiIntervento: {},
             marche: {},
+            prossimoIntervento: null,
+            stufaAttuale: null,
           },
           operatori: new Map(),
         });
@@ -168,6 +173,16 @@ export async function GET(request: NextRequest) {
           cognome: operatore.cognome,
         },
       });
+
+      // I rapportini arrivano dal più recente: il primo visto descrive la situazione attuale
+      if (stats.totale === 0) {
+        stats.prossimoIntervento = rapportino.prossimo_intervento?.toISOString().slice(0, 10) ?? null;
+        stats.stufaAttuale = {
+          tipo: rapportino.tipo_stufa,
+          marca: rapportino.marca,
+          modello: rapportino.modello,
+        };
+      }
 
       stats.totale++;
       if (rapportino.tipo_stufa === 'pellet') {
@@ -232,7 +247,21 @@ export async function GET(request: NextRequest) {
       .sort((a, b) => b.count - a.count)
       .slice(0, 5);
 
+    const oggi = new Date().toISOString().slice(0, 10);
+    const tra30 = new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10);
+    const manutenzioniScadute = clienti.filter(
+      (c) => c.statistiche.prossimoIntervento && c.statistiche.prossimoIntervento < oggi
+    ).length;
+    const manutenzioniProssime30 = clienti.filter(
+      (c) =>
+        c.statistiche.prossimoIntervento &&
+        c.statistiche.prossimoIntervento >= oggi &&
+        c.statistiche.prossimoIntervento <= tra30
+    ).length;
+
     const summary = {
+      manutenzioniScadute,
+      manutenzioniProssime30,
       totaleClienti,
       totaleRapportini,
       totalePellet: clienti.reduce((sum, c) => sum + c.statistiche.pellet, 0),

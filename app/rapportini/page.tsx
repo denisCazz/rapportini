@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
-import { Plus } from 'lucide-react';
+import { CheckCircle2, FilePen, Plus } from 'lucide-react';
 import { Rapportino } from '@/types';
 import { auth } from '@/lib/auth';
 import { api, RapportiniFilters as ApiFilters } from '@/lib/api';
@@ -14,8 +14,10 @@ import SidebarLayout from '@/components/SidebarLayout';
 import RapportiniList from '@/components/RapportiniList';
 import RapportiniFilters, { FilterValues } from '@/components/RapportiniFilters';
 import ErrorBanner from '@/components/ui/ErrorBanner';
-import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import BozzeList from '@/components/rapportino/BozzeList';
+import { useBozze } from '@/lib/use-bozze';
+import { usePWA } from '@/lib/pwa-context';
 
 export default function RapportiniSearchPage() {
   const router = useRouter();
@@ -26,6 +28,25 @@ export default function RapportiniSearchPage() {
   const [reloadToken, setReloadToken] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [vista, setVista] = useState<'completati' | 'bozze'>('completati');
+  const [totaleCompletati, setTotaleCompletati] = useState<number | null>(null);
+  const { bozze, inCoda, refresh: refreshBozze, eliminaBozza } = useBozze(isAuthenticated);
+  const { isOnline, isSyncing, syncNow } = usePWA();
+
+  // Totale reale (la lista mostra al massimo 50 risultati)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    let cancelled = false;
+    api
+      .getRapportiniSummary()
+      .then((s) => {
+        if (!cancelled) setTotaleCompletati(s.total);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated, reloadToken]);
 
   // Ricarica a ogni cambio filtri (o reload esplicito); ignora risposte superate
   useEffect(() => {
@@ -96,41 +117,100 @@ export default function RapportiniSearchPage() {
       pageSubtitle="Cerca e gestisci i rapportini"
       onLogout={handleLogout}
     >
-      {canCreateRapportini && (
-        <div className="relative mb-6 overflow-hidden rounded-2xl border border-white/40 bg-gradient-to-br from-primary/20 via-primary/5 to-white/10 p-6 shadow-[0_8px_32px_-12px_rgba(0,0,0,0.18)] backdrop-blur-xl backdrop-saturate-150 dark:border-white/10 dark:from-primary/25 dark:via-white/[0.04] dark:to-white/[0.02] sm:p-8">
-          <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-primary/30 blur-3xl" aria-hidden />
-          <div className="pointer-events-none absolute -bottom-20 left-1/3 h-40 w-40 rounded-full bg-amber-400/20 blur-3xl" aria-hidden />
-          <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-xl">
-              <p className="text-xs font-semibold uppercase tracking-[0.12em] text-primary">Azione rapida</p>
-              <h2 className="mt-1 font-heading text-xl font-bold tracking-tight text-foreground sm:text-2xl">Nuovo rapportino</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                Compila e invia un nuovo rapportino di intervento in pochi passaggi.
-              </p>
-            </div>
-            <Link
-              href="/rapportini/nuovo"
-              className={cn(buttonVariants({ variant: 'default', size: 'lg' }), 'w-full justify-center gap-2 sm:w-auto')}
-            >
+      <div className="mb-6 grid gap-3 sm:grid-cols-3">
+        {canCreateRapportini && (
+          <Link
+            href="/rapportini/nuovo"
+            className="group flex items-center gap-4 rounded-xl bg-primary p-5 text-white shadow-sm transition-colors hover:bg-primary-700"
+          >
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/15">
               <Plus className="h-5 w-5" />
-              Nuovo rapportino
-            </Link>
-          </div>
-        </div>
+            </span>
+            <span className="min-w-0">
+              <span className="block font-heading text-base font-bold">Nuovo rapportino</span>
+              <span className="block text-xs text-white/80">Compila un nuovo intervento</span>
+            </span>
+          </Link>
+        )}
+        {([
+          {
+            key: 'bozze' as const,
+            title: 'Bozze',
+            value: bozze.length + inCoda.length,
+            hint: inCoda.length > 0 ? `${inCoda.length} in attesa di invio` : 'Da completare',
+            icon: FilePen,
+          },
+          {
+            key: 'completati' as const,
+            title: 'Completati',
+            value: totaleCompletati ?? rapportini.length,
+            hint: 'Rapportini salvati',
+            icon: CheckCircle2,
+          },
+        ]).map((card) => {
+          const active = vista === card.key;
+          return (
+            <button
+              key={card.key}
+              type="button"
+              onClick={() => {
+                setVista(card.key);
+                if (card.key === 'bozze') void refreshBozze();
+              }}
+              aria-pressed={active}
+              className={cn(
+                'flex items-center gap-4 rounded-xl border bg-card p-5 text-left transition-colors',
+                active ? 'border-zinc-900 ring-1 ring-zinc-900 dark:border-white dark:ring-white' : 'border-border hover:border-zinc-400'
+              )}
+            >
+              <span
+                className={cn(
+                  'flex h-11 w-11 shrink-0 items-center justify-center rounded-lg',
+                  active ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-muted text-foreground'
+                )}
+              >
+                <card.icon className="h-5 w-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-muted-foreground">{card.title}</span>
+                <span className="block font-heading text-2xl font-bold leading-tight text-foreground">{card.value}</span>
+                <span className="block truncate text-xs text-muted-foreground">{card.hint}</span>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {vista === 'bozze' ? (
+        <BozzeList
+          bozze={bozze}
+          inCoda={inCoda}
+          isOnline={isOnline}
+          syncing={isSyncing}
+          onDeleteBozza={eliminaBozza}
+          onSync={() => {
+            void syncNow().then(() => {
+              void refreshBozze();
+              reload();
+            });
+          }}
+        />
+      ) : (
+        <>
+          <RapportiniFilters onFilterChange={handleFilterChange} initialFilters={filters} />
+
+          {error && <ErrorBanner message={error} onRetry={reload} />}
+
+          <RapportiniList
+            rapportini={rapportini}
+            loading={loading}
+            onDelete={handleDelete}
+            onEdit={canEditRapportini ? handleEdit : undefined}
+            settings={settings}
+            showCreateAction={canCreateRapportini}
+          />
+        </>
       )}
-
-      <RapportiniFilters onFilterChange={handleFilterChange} initialFilters={filters} />
-
-      {error && <ErrorBanner message={error} onRetry={reload} />}
-
-      <RapportiniList
-        rapportini={rapportini}
-        loading={loading}
-        onDelete={handleDelete}
-        onEdit={canEditRapportini ? handleEdit : undefined}
-        settings={settings}
-        showCreateAction={canCreateRapportini}
-      />
     </SidebarLayout>
   );
 }

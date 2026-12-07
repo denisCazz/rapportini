@@ -60,3 +60,24 @@ export default function InstallPWAButton() {
 
   return null;
 }
+
+/** Sezione "App sul telefono" per la pagina profilo/impostazioni. */
+export function AppInstallSection() {
+  const { canInstall, showIosInstallHint, isInstalled } = usePWA();
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-muted-foreground">
+        {isInstalled
+          ? 'App installata su questo dispositivo: la trovi nella schermata Home.'
+          : canInstall || showIosInstallHint
+            ? 'Installa l’app per aprirla dalla schermata Home e compilare rapportini anche senza rete.'
+            : 'Per installare l’app apri questa pagina dal telefono con Chrome (Android) o Safari (iPhone).'}
+      </p>
+      {!isInstalled && (canInstall || showIosInstallHint) && (
+        <div className="max-w-xs">
+          <InstallPWAButton />
+        </div>
+      )}
+    </div>
+  );
+}
